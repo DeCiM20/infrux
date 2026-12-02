@@ -1,0 +1,47 @@
+{
+  "name": "@servix/trpc",
+  "version": "1.0.0",
+  "description": "",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./api": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json && node -e \"const fs=require('fs'),p=require('path');for(const d of fs.readdirSync('src/routers')){const s=p.join('src/routers',d,'scripts');if(fs.existsSync(s))fs.cpSync(s,p.join('dist/routers',d,'scripts'),{recursive:true});}\"",
+    "dev": "pnpm run dev:js & pnpm run dev:types",
+    "dev:js": "tsup --watch",
+    "dev:types": "tsc -p tsconfig.json --watch --preserveWatchOutput",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "packageManager": "pnpm@10.26.1",
+  "dependencies": {
+    "@dotenvx/dotenvx": "^1.51.2",
+    "@servix/storage": "workspace:*",
+    "@servix/redis": "workspace:*",
+    "@trpc/server": "^11.8.0",
+    "ssh2": "^1.16.0",
+    "superjson": "^2.2.6",
+    "tsup": "^8.5.1",
+    "uuid": "^10.0.0",
+    "zod": "^4.3.6"
+  },
+  "devDependencies": {
+    "@types/node": "^25.0.9",
+    "@types/ssh2": "^1.15.0",
+    "@types/uuid": "^10.0.0",
+    "ts-node": "^10.9.2",
+    "typescript": "^5.9.3"
+  }
+}

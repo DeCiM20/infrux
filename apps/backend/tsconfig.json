@@ -1,0 +1,12 @@
+{
+  "extends": "../../tsconfig.server.json",
+  "compilerOptions": {
+    "outDir": "./dist",
+    "rootDir": "./src",
+    "tsBuildInfoFile": "./node_modules/.tmp/tsconfig.tsbuildinfo",
+    "paths": { "@servix/storage": ["../../packages/storage/src"], "@servix/redis": ["../../packages/redis/src"], "@servix/trpc": ["../../packages/trpc/src"], "@servix/trpc/api": ["../../packages/trpc/src/index.ts"] }
+  },
+  "include": ["src"],
+  "exclude": ["node_modules", "dist"],
+  "references": [{ "path": "../../packages/storage" }, { "path": "../../packages/redis" }, { "path": "../../packages/trpc" }]
+}

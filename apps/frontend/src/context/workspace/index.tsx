@@ -1,0 +1,28 @@
+import { createContext, useContext } from "react"
+import type { RouterOutputsClient } from "~/lib/trpc"
+
+export type Page = "Overview" | "Containers" | "Images" | "Projects" | "Deployments" | "Logs" | "Setup" | "Settings"
+
+export const PAGE_ROUTES: Record<Page, string> = { Overview: "/", Containers: "/containers", Images: "/images", Projects: "/projects", Deployments: "/deployments", Logs: "/logs", Setup: "/setup", Settings: "/settings" }
+export const ROUTE_PAGES: Record<string, Page> = { "/": "Overview", "/containers": "Containers", "/images": "Images", "/projects": "Projects", "/deployments": "Deployments", "/logs": "Logs", "/setup": "Setup", "/settings": "Settings" }
+
+export type InstanceItem = RouterOutputsClient["instance"]["list"][number]
+
+export type Workspace = {
+  instances: InstanceItem[]
+  loading: boolean
+  refetchInstances: () => Promise<unknown>
+  cid: string
+  setCid: (cid: string) => void
+  active: InstanceItem
+  theme: string
+  setTheme: (theme: string) => void
+}
+
+export const WorkspaceContext = createContext<Workspace | null>(null)
+
+export function useWorkspace() {
+  const context = useContext(WorkspaceContext)
+  if (!context) throw new Error("Workspace provider is missing")
+  return context
+}

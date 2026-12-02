@@ -1,0 +1,56 @@
+import { readFileSync } from "node:fs"
+import path from "node:path"
+import { ssh } from "../../services/ssh.js"
+import type { Context } from "../../trpc.js"
+import type { RunSetupStepInput, SetupStatusInput, SetupStep } from "./schema.js"
+
+function script(filename: string): string {
+  return readFileSync(path.join(import.meta.dirname, "scripts", filename), "utf8").replaceAll("\r\n", "\n").trim()
+}
+
+const SCRIPTS = { status: script("status.sh"), bootstrap: script("bootstrap.sh"), firewall: script("firewall.sh"), traefik: script("traefik.sh") } satisfies Record<"status" | SetupStep, string>
+
+export interface SetupStatus { dockerInstalled: boolean; dockerVersion: string; essentialsInstalled: boolean; ufwInstalled: boolean; ufwActive: boolean; appsDirExists: boolean; traefikRunning: boolean }
+
+function execScriptCommand(script: string, args: (string | number)[] = []): string {
+  const quotedArgs = args.map(a => `"${String(a)}"`).join(" ")
+  const argClause = quotedArgs ? ` -- ${quotedArgs}` : ""
+  return `sh -s${argClause} <<'SERVIX_EOF'\n${script}\nSERVIX_EOF`
+}
+
+function getStepArgs(input: RunSetupStepInput): (string | number)[] {
+  switch (input.step) {
+    case "bootstrap":
+      return [input.appsDir]
+    case "firewall":
+      return [input.sshPort]
+    case "traefik":
+      if (!input.acmeEmail) throw new Error("ACME email is required to configure Traefik")
+      return [input.appsDir, input.acmeEmail]
+  }
+}
+
+export const status = async ({ input }: { ctx: Context; input: SetupStatusInput }): Promise<SetupStatus> => {
+  const result = await ssh.exec(input.cid, execScriptCommand(SCRIPTS.status, [input.appsDir]))
+  if (result.exitCode !== 0 && !result.stdout) throw new Error(`Failed to check server setup status: ${result.stderr || "unknown error"}`)
+  return JSON.parse(result.stdout.trim()) as SetupStatus
+}
+
+function state(step: SetupStep, current: SetupStatus): void {
+  if (step === "bootstrap" && current.dockerInstalled && current.essentialsInstalled && current.appsDirExists) throw new Error("Core server bootstrap is already completed.")
+  if (step === "firewall" && current.ufwActive) throw new Error("UFW firewall is already active.")
+  if (step === "traefik" && current.traefikRunning) throw new Error("Traefik is already running.")
+}
+
+export const run = async ({ ctx, input }: { ctx: Context; input: RunSetupStepInput }) => {
+  const current = await status({ ctx, input: { cid: input.cid, appsDir: input.appsDir } })
+  state(input.step, current)
+
+  const command = execScriptCommand(SCRIPTS[input.step], getStepArgs(input))
+  const result = await ssh.exec(input.cid, command, { passphrase: input.passphrase, timeoutMs: 180_000 })
+
+  const output = [result.stdout, result.stderr].filter(Boolean).join("\n").trim()
+  if (result.exitCode !== 0) throw new Error(output || `Setup step "${input.step}" failed with exit code ${result.exitCode}`)
+
+  return { ok: true, step: input.step, output }
+}

@@ -1,0 +1,54 @@
+{
+    "$schema": "https://turbo.build/schema.json",
+    "globalDependencies": ["**/.env.*local", "apps/backend/.env", "apps/backend/.env.*"],
+    "tasks": {
+        "generate": {
+            "cache": false,
+            "outputs": []
+        },
+        "build": {
+            "dependsOn": [
+                "^build",
+                "^generate"
+            ],
+            "outputs": [
+                "dist/**",
+                ".next/**",
+                "build/**"
+            ]
+        },
+        "dev": {
+            "dependsOn": [
+                "^build"
+            ],
+            "cache": false,
+            "persistent": true
+        },
+        "typecheck": {
+            "dependsOn": [
+                "^typecheck"
+            ],
+            "outputs": []
+        },
+        "migrate": {
+            "cache": false,
+            "outputs": []
+        },
+        "push": {
+            "cache": false,
+            "outputs": []
+        },
+        "format": {
+            "cache": false,
+            "outputs": []
+        },
+        "studio": {
+            "cache": false,
+            "persistent": true
+        },
+        "preview": {
+            "cache": false,
+            "persistent": true
+        }
+    }
+}

@@ -1,0 +1,48 @@
+{
+	"name": "servix",
+	"version": "1.0.0",
+	"description": "",
+	"main": "index.js",
+	"private": true,
+	"scripts": {
+		"prep": "pnpm install && pnpm build",
+
+		"storage:build": "pnpm --filter @servix/storage run build",
+		"redis:build": "pnpm --filter @servix/redis run build",
+		"redis:commander": "pnpm --filter @servix/redis run commander",
+		"trpc:build": "pnpm --filter @servix/trpc run build",
+		"backend:build": "pnpm --filter backend build",
+		"frontend:build": "pnpm --filter frontend build",
+		
+		"backend:dev": "pnpm --filter backend dev",
+		"frontend:dev": "pnpm --filter frontend dev",
+		"backend:start": "pnpm --filter backend start",
+
+		"dev": "turbo run dev",
+		"build": "turbo run build",
+
+		"typecheck": "turbo run typecheck",
+		"lint": "biome check .",
+		"lint:fix": "biome check --write .",
+		"clean": "node clean.js"
+	},
+	"keywords": [],
+	"author": "",
+	"license": "ISC",
+	"packageManager": "pnpm@10.26.1",
+	"devDependencies": {
+		"@biomejs/biome": "^2.3.10",
+		"turbo": "^2.6.3",
+		"typescript": "^5.9.3"
+	},
+	"pnpm": {
+		"overrides": {
+			"typescript": "^5.9.3",
+			"tsx": "^4.21.0",
+			"@types/node": "^25.0.9",
+			"zod": "^4.3.6",
+			"axios": "^1.15.0",
+			"nodemailer": "^6.10.1"
+		}
+	}
+}

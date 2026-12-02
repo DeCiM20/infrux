@@ -1,0 +1,16 @@
+{
+	"$schema": "https://json.schemastore.org/tsconfig",
+	"compilerOptions": {
+		"strict": true,
+		"strictNullChecks": true,
+		"esModuleInterop": true,
+		"skipLibCheck": true,
+		"forceConsistentCasingInFileNames": true,
+		"resolveJsonModule": true,
+		"noUncheckedIndexedAccess": true,
+		"composite": true,
+		"declaration": true,
+		"declarationMap": true,
+		"isolatedModules": true
+	}
+}
