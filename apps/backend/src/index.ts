@@ -1,13 +1,15 @@
 import "./bootstrap.js"
 
+import { createServer } from "node:http"
 import { appRouter } from "@servix/trpc"
 import { createExpressMiddleware } from "@trpc/server/adapters/express"
 import bodyParser from "body-parser"
-import express, { type NextFunction, type Request, type Response as ExpressResponse } from "express"
+import express, { type Response as ExpressResponse, type NextFunction, type Request } from "express"
 import cors from "./cors.js"
 import { env } from "./env.js"
 import { createRateLimiter } from "./middleware/rateLimit.js"
 import { AppServices } from "./services.js"
+import { attachTerminalServer } from "./terminal.js"
 import { createContext } from "./trpc/context.js"
 
 const app = express()
@@ -31,4 +33,7 @@ app.use((err: { status?: number; message?: string }, _req: Request, res: Express
   res.status(err.status ?? 500).json({ error: err.message ?? "Internal server error" })
 })
 
-app.listen(PORT, () => console.log(`Server running on http://localhost:${PORT}`))
+const server = createServer(app)
+attachTerminalServer(server)
+
+server.listen(PORT, () => console.log(`Server running on http://localhost:${PORT}`))

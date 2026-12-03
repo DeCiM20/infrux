@@ -3,7 +3,7 @@ import path from "node:path"
 import { deleteEphemeralKey, getEphemeralJson, setEphemeralJson } from "@servix/redis"
 import { ssh } from "../../services/ssh.js"
 import type { Context } from "../../trpc.js"
-import type { BulkContainerActionInput, ContainerActionInput, ContainerLogsInput, InspectContainerInput, ListContainersInput } from "./schema.js"
+import type { BulkContainerActionInput, ContainerActionInput, ContainerFilesInput, ContainerLogsInput, InspectContainerInput, ListContainersInput, ReadContainerFileInput, WriteContainerFileInput } from "./schema.js"
 
 const LIST_SCRIPT = readFileSync(path.join(import.meta.dirname, "scripts", "list.sh"), "utf8").replaceAll("\r\n", "\n").trim()
 
@@ -231,4 +231,64 @@ export const logs = async ({ input }: { ctx: Context; input: ContainerLogsInput 
   }
   if (current && buffer.length) lines.push(...parseLogLines(buffer.join("\n"), current))
   return lines.slice(-input.tail)
+}
+
+export interface ContainerFileEntry {
+  name: string
+  path: string
+  type: "dir" | "file" | "symlink"
+  size: number
+}
+
+function parseLsLine(line: string, baseDir: string): ContainerFileEntry | null {
+  if (!line || line.startsWith("total ")) return null
+  const match = /^([dlcbps-])\S+\s+\d+\s+\S+\s+\S+\s+(\d+)\s+\S+\s+\S+\s+\S+\s+(.+)$/.exec(line)
+  if (!match) return null
+
+  const kind = match[1]!
+  const size = Number(match[2]) || 0
+  let name = match[3]!.trim()
+  if (kind === "l" && name.includes(" -> ")) name = name.split(" -> ")[0]!.trim()
+  if (!name || name === "." || name === "..") return null
+
+  const cleanBase = baseDir === "/" ? "" : baseDir.replace(/\/+$/, "")
+  return { name, path: `${cleanBase}/${name}`, type: kind === "d" ? "dir" : kind === "l" ? "symlink" : "file", size }
+}
+
+export const files = async ({ input }: { ctx: Context; input: ContainerFilesInput }): Promise<{ path: string; entries: ContainerFileEntry[] }> => {
+  const dir = path.posix.normalize(input.path)
+  const res = await ssh.exec(input.cid, `docker exec "${input.containerId}" ls -lnA "${dir}"`)
+  if (res.exitCode !== 0 && !res.stdout) throw new Error(res.stderr || `Failed to list "${dir}" in "${input.containerId}"`)
+
+  const entries: ContainerFileEntry[] = []
+  for (const line of res.stdout.split(/\r?\n/)) {
+    const parsed = parseLsLine(line.trim(), dir)
+    if (parsed) entries.push(parsed)
+  }
+
+  entries.sort((a, b) => {
+    if (a.type === "dir" && b.type !== "dir") return -1
+    if (a.type !== "dir" && b.type === "dir") return 1
+    return a.name.localeCompare(b.name)
+  })
+
+  return { path: dir, entries }
+}
+
+export const read = async ({ input }: { ctx: Context; input: ReadContainerFileInput }): Promise<{ path: string; content: string; truncated: boolean }> => {
+  const filePath = path.posix.normalize(input.path)
+  const res = await ssh.exec(input.cid, `docker exec "${input.containerId}" head -c 262145 "${filePath}"`)
+  if (res.exitCode !== 0 && !res.stdout) throw new Error(res.stderr || `Failed to read "${filePath}"`)
+  if (res.stdout.includes("\0")) throw new Error("Binary file preview is not supported")
+
+  const truncated = res.stdout.length > 262144
+  return { path: filePath, content: truncated ? res.stdout.slice(0, 262144) : res.stdout, truncated }
+}
+
+export const write = async ({ input }: { ctx: Context; input: WriteContainerFileInput }) => {
+  const filePath = path.posix.normalize(input.path)
+  const b64 = Buffer.from(input.content, "utf8").toString("base64")
+  const res = await ssh.exec(input.cid, `docker exec -i "${input.containerId}" sh -c 'base64 -d > "'"${filePath}"'"'`, { stdin: b64 })
+  if (res.exitCode !== 0) throw new Error(res.stderr || `Failed to write "${filePath}"`)
+  return { ok: true }
 }

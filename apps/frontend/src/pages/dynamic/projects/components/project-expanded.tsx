@@ -7,6 +7,7 @@ import { Button } from "~/components/ui/button"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "~/components/ui/table"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "~/components/ui/tabs"
 import { api } from "~/lib/trpc"
+import { ProjectEnvTab } from "./project-env-tab"
 
 export function ProjectExpanded({ cid, name, onOpenFile }: { cid: string; name: string; onOpenFile: (filePath: string) => void }) {
   const navigate = useNavigate()
@@ -14,12 +15,13 @@ export function ProjectExpanded({ cid, name, onOpenFile }: { cid: string; name: 
 
   const { data: services, isLoading: isServicesLoading, isError: isServicesError, error: servicesError } = api.projects.services.useQuery({ cid, project: name }, { retry: false })
 
-  const { data: files, isLoading: isFilesLoading, isError: isFilesError, error: filesError } = api.projects.files.useQuery({ cid, project: name }, { enabled: tab === "files", retry: false })
+  const { data: files, isLoading: isFilesLoading, isError: isFilesError, error: filesError } = api.projects.files.useQuery({ cid, project: name }, { enabled: tab === "files" || tab === "environment", retry: false })
 
   return (
     <Tabs value={tab} onValueChange={setTab} className="w-full">
       <TabsList>
         <TabsTrigger value="services">Services{services ? ` (${services.length})` : ""}</TabsTrigger>
+        <TabsTrigger value="environment">Environment</TabsTrigger>
         <TabsTrigger value="files">Files{files ? ` (${files.length})` : ""}</TabsTrigger>
       </TabsList>
 
@@ -63,6 +65,10 @@ export function ProjectExpanded({ cid, name, onOpenFile }: { cid: string; name: 
             </TableBody>
           </Table>
         )}
+      </TabsContent>
+
+      <TabsContent value="environment" className="pt-3">
+        <ProjectEnvTab cid={cid} project={name} files={files} />
       </TabsContent>
 
       <TabsContent value="files" className="pt-3">

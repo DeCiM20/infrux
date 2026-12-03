@@ -16,13 +16,14 @@
   "packageManager": "pnpm@10.26.1",
   "dependencies": {
     "@dotenvx/dotenvx": "^1.51.2",
-    "@servix/storage": "workspace:*",
     "@servix/redis": "workspace:*",
+    "@servix/storage": "workspace:*",
     "@servix/trpc": "workspace:*",
     "@trpc/server": "^11.8.0",
     "body-parser": "^1.20.2",
     "cors": "^2.8.5",
     "express": "^5.2.1",
+    "ws": "^8.23.1",
     "zod": "^4.3.6"
   },
   "devDependencies": {
@@ -30,6 +31,7 @@
     "@types/cors": "^2.8.19",
     "@types/express": "^5.0.6",
     "@types/node": "^25.0.9",
+    "@types/ws": "^8.18.2",
     "tsx": "^4.21.0",
     "typescript": "^5.9.3"
   }

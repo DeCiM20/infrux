@@ -1,4 +1,4 @@
-import { Play, RefreshCw, RotateCw, Square, Terminal, Trash2 } from "lucide-react"
+import { FolderOpen, Play, RefreshCw, RotateCw, Square, SquareTerminal, Terminal, Trash2 } from "lucide-react"
 import { useMemo, useState } from "react"
 import { useNavigate } from "react-router-dom"
 import { toast } from "sonner"
@@ -20,6 +20,8 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "~
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "~/components/ui/tabs"
 import { useWorkspace } from "~/context/workspace"
 import { api, type RouterOutputsClient } from "~/lib/trpc"
+import { ContainerFilesModal } from "./container-files-modal"
+import { ContainerTerminalModal } from "./container-terminal-modal"
 import { ContainersLoader } from "./loader"
 
 type Container = RouterOutputsClient["containers"]["list"][number]
@@ -35,6 +37,8 @@ export default function Containers() {
   const [filter, setFilter] = useState("All statuses")
   const [selected, setSelected] = useState<string[]>([])
   const [inspectTarget, setInspectTarget] = useState<Container | null>(null)
+  const [terminalTarget, setTerminalTarget] = useState<string | null>(null)
+  const [filesTarget, setFilesTarget] = useState<string | null>(null)
   const [tab, setTab] = useState("Overview")
 
   const { data: inspect, isLoading: isInspectLoading } = api.containers.inspect.useQuery({ cid, containerId: inspectTarget?.id ?? "" }, { enabled: Boolean(inspectTarget), retry: false })
@@ -225,6 +229,18 @@ export default function Containers() {
                           onClick: () => routerNavigate(`/logs?container=${encodeURIComponent(c.name)}`),
                         },
                         {
+                          label: "Terminal",
+                          icon: <SquareTerminal size={14} />,
+                          disabled: c.status !== "Running",
+                          onClick: () => setTerminalTarget(c.name),
+                        },
+                        {
+                          label: "Browse files",
+                          icon: <FolderOpen size={14} />,
+                          disabled: c.status !== "Running",
+                          onClick: () => setFilesTarget(c.name),
+                        },
+                        {
                           label: "Delete",
                           icon: <Trash2 size={14} />,
                           danger: true,
@@ -332,6 +348,9 @@ export default function Containers() {
             </Tabs>
           ))}
       </Modal>
+
+      <ContainerTerminalModal cid={cid} containerName={terminalTarget} open={Boolean(terminalTarget)} onOpenChange={open => !open && setTerminalTarget(null)} />
+      <ContainerFilesModal cid={cid} containerName={filesTarget} open={Boolean(filesTarget)} onOpenChange={open => !open && setFilesTarget(null)} />
     </>
   )
 }

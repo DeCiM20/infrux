@@ -17,6 +17,7 @@ const Projects = lazy(() => import("./pages/dynamic/projects"))
 const Deployments = lazy(() => import("./pages/dynamic/deployments"))
 const NewDeployment = lazy(() => import("./pages/dynamic/new-deployment"))
 const Logs = lazy(() => import("./pages/dynamic/logs"))
+const Terminal = lazy(() => import("./pages/dynamic/terminal"))
 const Setup = lazy(() => import("./pages/dynamic/setup"))
 const Settings = lazy(() => import("./pages/dynamic/settings"))
 const AddInstance = lazy(() => import("./pages/dynamic/add-instance"))
@@ -39,6 +40,7 @@ const router = createBrowserRouter(
         <Route path="deployments" element={<Deployments />} />
         <Route path="deployments/new" element={<NewDeployment />} />
         <Route path="logs" element={<Logs />} />
+        <Route path="terminal" element={<Terminal />} />
         <Route path="setup" element={<Setup />} />
         <Route path="settings" element={<Settings />} />
         <Route path="instances/new" element={<AddInstance />} />
