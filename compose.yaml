@@ -1,0 +1,64 @@
+services:
+  redis:
+    image: redis:7-alpine
+    container_name: servix-redis
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - servix_redis:/data
+    networks:
+      - internal
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  servix:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: ${REGISTRY:-ghcr.io}/${IMAGE_NAMESPACE:-servix}/servix:${TAG:-latest}
+    container_name: servix
+    restart: unless-stopped
+    ports:
+      - "${SERVIX_PORT:-7420}:7420"
+    environment:
+      NODE_ENV: production
+      PORT: 7420
+      CLIENT_URL: ${CLIENT_URL:-http://localhost:7420}
+      DATA_DIR: /app/data
+      STATIC_DIR: /app/public
+      APPS_DIR: ${APPS_DIR:-/srv/apps}
+      REDIS_URL: redis://redis:6379
+    volumes:
+      - servix_data:/app/data
+    depends_on:
+      redis:
+        condition: service_healthy
+    networks:
+      - internal
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:7420/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      start_period: 10s
+      retries: 3
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+volumes:
+  servix_data:
+  servix_redis:
+
+networks:
+  internal:
+    driver: bridge

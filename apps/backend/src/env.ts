@@ -6,10 +6,10 @@ import { z } from "zod"
 const schema = z.object({
   // Deployment Environment
   NODE_ENV: z.enum(["development", "production", "staging"]).default("development"),
-  PORT: z.coerce.number().default(3000),
+  PORT: z.coerce.number().default(7420),
 
   // Application URLs
-  CLIENT_URL: z.url(),
+  CLIENT_URL: z.url().default("http://localhost:7420"),
 
   // Infrastructure (Filesystem Storage, Remote Apps Dir & Redis)
   DATA_DIR: z.string().min(1).default("./data"),

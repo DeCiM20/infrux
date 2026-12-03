@@ -16,6 +16,11 @@
 apps/backend/.env
 apps/backend/.env.*
 !apps/backend/.env.example
+apps/backend/data
+
+apps/frontend/.env
+apps/frontend/.env.*
+!apps/frontend/.env.example
 
 npm-debug.log*
 pnpm-debug.log*
