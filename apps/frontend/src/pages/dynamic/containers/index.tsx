@@ -295,13 +295,13 @@ export default function Containers() {
                 <div className="flex min-w-0 items-center justify-between gap-4 border-b pb-2">
                   <span className="shrink-0 text-muted-foreground">Networks</span>
                   <Tooltip text={inspect.networks.join(", ").length > 28 ? inspect.networks.join(", ") : ""} className="max-w-xs break-all font-mono text-[11px]">
-                    <span className="min-w-0 truncate text-right font-mono">{inspect.networks.join(", ") || "—"}</span>
+                    <span className="min-w-0 truncate text-right font-mono">{inspect.networks.join(", ") || "-"}</span>
                   </Tooltip>
                 </div>
                 <div className="flex min-w-0 items-center justify-between gap-4 border-b pb-2">
                   <span className="shrink-0 text-muted-foreground">Ports</span>
                   <Tooltip text={inspect.ports.join(", ").length > 28 ? inspect.ports.join(", ") : ""} className="max-w-xs break-all font-mono text-[11px]">
-                    <span className="min-w-0 truncate text-right font-mono">{inspect.ports.join(", ") || "—"}</span>
+                    <span className="min-w-0 truncate text-right font-mono">{inspect.ports.join(", ") || "-"}</span>
                   </Tooltip>
                 </div>
                 <div className="flex min-w-0 items-center justify-between gap-4">

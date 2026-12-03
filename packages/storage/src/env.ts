@@ -14,7 +14,7 @@ class Env {
 
   /**
    * Called once at backend startup.
-   * Idempotent — subsequent calls are no-ops.
+   * Idempotent - subsequent calls are no-ops.
    */
   static initialize(config: unknown): void {
     if (Env.instance) return
@@ -42,7 +42,7 @@ class Env {
 export { Env }
 
 /**
- * Lazy Proxy — safe to import at module scope.
+ * Lazy Proxy - safe to import at module scope.
  */
 export const env = new Proxy({} as EnvType, {
   get(_, prop) {

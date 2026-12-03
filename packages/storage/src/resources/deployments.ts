@@ -26,14 +26,14 @@ export class DeploymentsResource {
   public async getLastSuccessfulVersion(cid: string, projectName: string): Promise<string> {
     const items = await this.list(cid)
     const match = items.find(item => item.projectName === projectName && item.status === "Success")
-    return match?.version ?? "—"
+    return match?.version ?? "-"
   }
 
   public async create(input: CreateDeploymentInput): Promise<DeploymentRecord> {
     const filePath = this.getFilePath(input.cid)
     const existing = await this.list(input.cid)
 
-    const record = DeploymentRecordSchema.parse({ id: randomUUID(), cid: assertSafeId(input.cid, "connectionId"), projectName: input.projectName, version: input.version, previousVersion: input.previousVersion ?? "—", services: input.services ?? [], status: input.status ?? "In progress", trigger: input.trigger ?? "Manual", startedAt: new Date().toISOString(), finishedAt: null, durationMs: null, output: "", composeYaml: input.composeYaml ?? "" })
+    const record = DeploymentRecordSchema.parse({ id: randomUUID(), cid: assertSafeId(input.cid, "connectionId"), projectName: input.projectName, version: input.version, previousVersion: input.previousVersion ?? "-", services: input.services ?? [], status: input.status ?? "In progress", trigger: input.trigger ?? "Manual", startedAt: new Date().toISOString(), finishedAt: null, durationMs: null, output: "", composeYaml: input.composeYaml ?? "" })
 
     const next = [record, ...existing].slice(0, MAX_RECORDS_PER_INSTANCE)
     await atomicWriteJson(filePath, next)

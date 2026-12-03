@@ -14,17 +14,17 @@
  * Why not rely on static import order in index.ts?
  * ESM hoists ALL static import declarations before executing any top-level
  * code. This means setDbEnv(env) always runs *after* all module bindings are
- * resolved — but only because our packages access env lazily (via Proxy).
+ * resolved - but only because our packages access env lazily (via Proxy).
  * Making the side effects explicit in a dedicated module keeps index.ts clean
  * and documents the initialization contract in one place.
  *
  * Each setter is:
- * • Idempotent        — re-calling is a no-op.
- * • Runtime-validated — runs Zod.safeParse on the injected config slice, so schema drift is caught at startup, not silently at the first property access deep in request handling.
+ * • Idempotent        - re-calling is a no-op.
+ * • Runtime-validated - runs Zod.safeParse on the injected config slice, so schema drift is caught at startup, not silently at the first property access deep in request handling.
  */
 
-import { Env as StorageEnv } from "@servix/storage"
 import { Env as RedisEnv } from "@servix/redis"
+import { Env as StorageEnv } from "@servix/storage"
 import { Env as TrpcEnv } from "@servix/trpc/api"
 import { env } from "./env.js"
 

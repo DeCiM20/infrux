@@ -51,10 +51,10 @@ function parseMemoryMb(memUsageRaw: string): number {
 }
 
 function formatPorts(ports: string): string {
-  if (!ports.trim()) return "—"
+  if (!ports.trim()) return "-"
   // Turn "0.0.0.0:80->80/tcp, :::80->80/tcp" into concise unique mappings
   const parts = ports.split(",").map(p => p.trim().replace(/^0\.0\.0\.0:/, "").replace(/^:::/, "")).filter(Boolean)
-  return [...new Set(parts)].join(", ") || "—"
+  return [...new Set(parts)].join(", ") || "-"
 }
 
 export const list = async ({ input }: { ctx: Context; input: ListContainersInput }): Promise<ContainerItem[]> => {
@@ -102,7 +102,7 @@ export const list = async ({ input }: { ctx: Context; input: ListContainersInput
     const isRunning = state.toLowerCase() === "running"
     const projectLabel = (row.Labels ?? "").split(",").find(l => l.startsWith("com.docker.compose.project="))?.split("=")[1]
 
-    return { id, name: row.Names ?? "", image: row.Image ?? "", status: isRunning ? "Running" : "Stopped", state, ports: formatPorts(row.Ports ?? ""), cpu: stat?.cpu ?? 0, memoryMb: stat?.memoryMb ?? 0, created: row.RunningFor || "—", project: projectLabel || "Standalone" }
+    return { id, name: row.Names ?? "", image: row.Image ?? "", status: isRunning ? "Running" : "Stopped", state, ports: formatPorts(row.Ports ?? ""), cpu: stat?.cpu ?? 0, memoryMb: stat?.memoryMb ?? 0, created: row.RunningFor || "-", project: projectLabel || "Standalone" }
   })
 
   await setEphemeralJson("docker", cacheKey, containers, LIST_CACHE_TTL_SECONDS)
@@ -154,7 +154,7 @@ export const inspect = async ({ input }: { ctx: Context; input: InspectContainer
     status: raw.State?.Status ?? "unknown",
     created: raw.Created ?? "",
     restartCount: raw.RestartCount ?? 0,
-    command: cmdParts.join(" ") || "—",
+    command: cmdParts.join(" ") || "-",
     ports,
     networks: Object.keys(raw.NetworkSettings?.Networks ?? {}),
     env,

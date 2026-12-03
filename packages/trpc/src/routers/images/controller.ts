@@ -66,7 +66,7 @@ export const list = async ({ input }: { ctx: Context; input: ListImagesInput }):
     const fullRef = `${repository}:${tag}`
     const used = usedRefs.has(fullRef) || (tag === "latest" && usedRefs.has(repository)) || usedRefs.has(row.ID ?? "")
 
-    return { id: row.ID ?? "", repository, tag, sizeMb: parseSizeMb(row.Size ?? ""), used, created: row.CreatedSince || "—" }
+    return { id: row.ID ?? "", repository, tag, sizeMb: parseSizeMb(row.Size ?? ""), used, created: row.CreatedSince || "-" }
   })
 
   await setEphemeralJson("docker", cacheKey, images, LIST_CACHE_TTL_SECONDS)

@@ -17,7 +17,7 @@ export const DeploymentRecordSchema = z.object({
   cid: z.string().min(1),
   projectName: z.string().min(1),
   version: z.string().min(1),
-  previousVersion: z.string().default("—"),
+  previousVersion: z.string().default("-"),
   services: z.array(DeploymentServiceSummarySchema).default([]),
   status: DeploymentStatusSchema,
   trigger: DeploymentTriggerSchema.default("Manual"),

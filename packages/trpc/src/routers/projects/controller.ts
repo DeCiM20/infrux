@@ -107,7 +107,7 @@ export const services = async ({ input }: { ctx: Context; input: ProjectDetailIn
     const rows = Array.isArray(parsed) ? parsed : [parsed]
     for (const r of rows) {
       const state = r.State ?? ""
-      result.push({ name: r.Name ?? "", service: r.Service ?? r.Name ?? "", image: r.Image ?? "", state, status: state.toLowerCase() === "running" ? "Running" : "Stopped", ports: r.Ports || "—" })
+      result.push({ name: r.Name ?? "", service: r.Service ?? r.Name ?? "", image: r.Image ?? "", state, status: state.toLowerCase() === "running" ? "Running" : "Stopped", ports: r.Ports || "-" })
     }
   }
   return result

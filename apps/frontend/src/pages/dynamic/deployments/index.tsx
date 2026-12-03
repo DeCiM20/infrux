@@ -18,7 +18,7 @@ import { useWorkspace } from "~/context/workspace"
 import { api } from "~/lib/trpc"
 
 function formatDuration(ms: number | null): string {
-  if (ms === null) return "—"
+  if (ms === null) return "-"
   if (ms < 1000) return `${ms}ms`
   const totalSec = Math.round(ms / 1000)
   if (totalSec < 60) return `${totalSec}s`
@@ -136,7 +136,7 @@ export default function Deployments() {
                     <TableCell>
                       <div className="flex items-center gap-1.5 font-mono text-xs">
                         <Badge>{d.version}</Badge>
-                        {d.previousVersion !== "—" && <span className="text-muted-foreground">← {d.previousVersion}</span>}
+                        {d.previousVersion !== "-" && <span className="text-muted-foreground">← {d.previousVersion}</span>}
                       </div>
                     </TableCell>
                     <TableCell>
