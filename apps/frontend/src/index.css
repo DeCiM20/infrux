@@ -215,4 +215,28 @@
     padding-right: 0px !important;
     margin-right: 0px !important;
   }
+
+  body * {
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in oklab, var(--muted-foreground) 24%, transparent) transparent;
+  }
+
+  body *::-webkit-scrollbar {
+    width: 4px;
+    height: 4px;
+  }
+
+  body *::-webkit-scrollbar-track,
+  body *::-webkit-scrollbar-corner {
+    background: transparent;
+  }
+
+  body *::-webkit-scrollbar-thumb {
+    border-radius: 9999px;
+    background-color: color-mix(in oklab, var(--muted-foreground) 22%, transparent);
+  }
+
+  body *::-webkit-scrollbar-thumb:hover {
+    background-color: color-mix(in oklab, var(--muted-foreground) 40%, transparent);
+  }
 }

@@ -5,6 +5,7 @@ import { Client } from "ssh2"
 export interface SshExecOptions {
   passphrase?: string
   timeoutMs?: number
+  stdin?: string
 }
 
 export interface SshExecResult {
@@ -124,7 +125,7 @@ export class SshService {
     })
   }
 
-  private runCommand(client: Client, command: string, timeoutMs: number): Promise<SshExecResult> {
+  private runCommand(client: Client, command: string, timeoutMs: number, stdin?: string): Promise<SshExecResult> {
     return new Promise<SshExecResult>((resolve, reject) => {
       const timer = setTimeout(() => reject(new Error(`SSH command timed out after ${timeoutMs}ms`)), timeoutMs)
 
@@ -146,6 +147,11 @@ export class SshService {
           clearTimeout(timer)
           resolve({ stdout, stderr, exitCode })
         })
+
+        if (stdin !== undefined) {
+          stream.write(stdin)
+          stream.end()
+        }
       })
     })
   }
@@ -156,7 +162,7 @@ export class SshService {
 
   public async exec(connectionId: string, command: string, options: SshExecOptions = {}): Promise<SshExecResult> {
     const client = await this.getClient(connectionId, options.passphrase)
-    return this.runCommand(client, command, options.timeoutMs ?? DEFAULT_EXEC_TIMEOUT_MS)
+    return this.runCommand(client, command, options.timeoutMs ?? DEFAULT_EXEC_TIMEOUT_MS, options.stdin)
   }
 
   public async probe(connectionId: string, command: string, override: { host?: string; port?: number; username?: string; passphrase?: string; timeoutMs?: number } = {}): Promise<SshExecResult> {

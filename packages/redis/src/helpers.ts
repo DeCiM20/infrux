@@ -2,7 +2,7 @@ import { RedisManager } from "./index.js"
 
 const ROOT_PREFIX = "servix"
 
-export type RedisNamespace = "metrics" | "docker" | "ssh" | "deploy" | "lock"
+export type RedisNamespace = "metrics" | "docker" | "ssh" | "deploy" | "registry" | "lock"
 
 export function buildKey(namespace: RedisNamespace, key: string): string {
   return `${ROOT_PREFIX}:${namespace}:${key}`

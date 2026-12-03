@@ -4,6 +4,7 @@ import ContainersRouter from "./containers/index.js"
 import ImagesRouter from "./images/index.js"
 import InstanceRouter from "./instance/index.js"
 import ProjectsRouter from "./projects/index.js"
+import RegistryRouter from "./registry/index.js"
 import SetupRouter from "./setup/index.js"
 
 export const Router = router({
@@ -12,6 +13,7 @@ export const Router = router({
   images: ImagesRouter,
   instance: InstanceRouter,
   projects: ProjectsRouter,
+  registry: RegistryRouter,
   setup: SetupRouter,
 })
 

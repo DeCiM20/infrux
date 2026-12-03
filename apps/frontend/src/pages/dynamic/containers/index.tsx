@@ -13,6 +13,7 @@ import { SearchInput } from "~/components/extra/search-input"
 import { Select } from "~/components/extra/select"
 import { Spinner } from "~/components/extra/spinner"
 import { Status } from "~/components/extra/status-badge"
+import { Tooltip } from "~/components/extra/tooltip"
 import { Button } from "~/components/ui/button"
 import { Checkbox } from "~/components/ui/checkbox"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "~/components/ui/table"
@@ -248,66 +249,82 @@ export default function Containers() {
               <Spinner size={20} />
             </div>
           ) : (
-            <Tabs value={tab} onValueChange={setTab} className="w-full">
+            <Tabs value={tab} onValueChange={setTab} className="w-full min-w-0">
               <TabsList className="w-full">
                 <TabsTrigger value="Overview">Overview</TabsTrigger>
                 <TabsTrigger value="Environment">Environment ({inspect.env.length})</TabsTrigger>
                 <TabsTrigger value="Mounts">Mounts ({inspect.mounts.length})</TabsTrigger>
               </TabsList>
 
-              <TabsContent value="Overview" className="grid gap-3 pt-3 text-xs">
-                <div className="flex items-center justify-between border-b pb-2">
-                  <span className="text-muted-foreground">Container ID</span>
-                  <span className="inline-flex items-center gap-1.5 font-mono">
+              <TabsContent value="Overview" className="grid min-w-0 gap-3 pt-3 text-xs">
+                <div className="flex min-w-0 items-center justify-between gap-4 border-b pb-2">
+                  <span className="shrink-0 text-muted-foreground">Container ID</span>
+                  <span className="inline-flex shrink-0 items-center gap-1.5 font-mono">
                     {inspect.id.slice(0, 12)}
                     <CopyButton value={inspect.id} />
                   </span>
                 </div>
-                <div className="flex items-center justify-between border-b pb-2">
-                  <span className="text-muted-foreground">Image</span>
-                  <span className="font-mono">{inspect.image}</span>
+                <div className="flex min-w-0 items-center justify-between gap-4 border-b pb-2">
+                  <span className="shrink-0 text-muted-foreground">Image</span>
+                  <Tooltip text={inspect.image.length > 28 ? inspect.image : ""} className="max-w-xs break-all font-mono text-[11px]">
+                    <span className="min-w-0 truncate text-right font-mono">{inspect.image}</span>
+                  </Tooltip>
                 </div>
-                <div className="flex items-center justify-between border-b pb-2">
-                  <span className="text-muted-foreground">Command</span>
-                  <span className="max-w-65 truncate font-mono">{inspect.command}</span>
+                <div className="flex min-w-0 items-center justify-between gap-4 border-b pb-2">
+                  <span className="shrink-0 text-muted-foreground">Command</span>
+                  <Tooltip text={inspect.command.length > 28 ? inspect.command : ""} className="max-w-xs break-all font-mono text-[11px]">
+                    <span className="min-w-0 truncate text-right font-mono">{inspect.command}</span>
+                  </Tooltip>
                 </div>
-                <div className="flex items-center justify-between border-b pb-2">
-                  <span className="text-muted-foreground">Networks</span>
-                  <span className="font-mono">{inspect.networks.join(", ") || "—"}</span>
+                <div className="flex min-w-0 items-center justify-between gap-4 border-b pb-2">
+                  <span className="shrink-0 text-muted-foreground">Networks</span>
+                  <Tooltip text={inspect.networks.join(", ").length > 28 ? inspect.networks.join(", ") : ""} className="max-w-xs break-all font-mono text-[11px]">
+                    <span className="min-w-0 truncate text-right font-mono">{inspect.networks.join(", ") || "—"}</span>
+                  </Tooltip>
                 </div>
-                <div className="flex items-center justify-between border-b pb-2">
-                  <span className="text-muted-foreground">Ports</span>
-                  <span className="font-mono">{inspect.ports.join(", ") || "—"}</span>
+                <div className="flex min-w-0 items-center justify-between gap-4 border-b pb-2">
+                  <span className="shrink-0 text-muted-foreground">Ports</span>
+                  <Tooltip text={inspect.ports.join(", ").length > 28 ? inspect.ports.join(", ") : ""} className="max-w-xs break-all font-mono text-[11px]">
+                    <span className="min-w-0 truncate text-right font-mono">{inspect.ports.join(", ") || "—"}</span>
+                  </Tooltip>
                 </div>
-                <div className="flex items-center justify-between">
-                  <span className="text-muted-foreground">Restarts</span>
+                <div className="flex min-w-0 items-center justify-between gap-4">
+                  <span className="shrink-0 text-muted-foreground">Restarts</span>
                   <span className="font-mono">{inspect.restartCount}</span>
                 </div>
               </TabsContent>
 
-              <TabsContent value="Environment" className="max-h-72 space-y-2 overflow-auto pt-3 text-xs">
+              <TabsContent value="Environment" className="max-h-72 min-w-0 space-y-2 overflow-x-hidden overflow-y-auto pt-3 pr-1 text-xs">
                 {inspect.env.length === 0 ? (
                   <p className="text-muted-foreground">No environment variables.</p>
                 ) : (
                   inspect.env.map(([k, v]) => (
-                    <div key={k} className="flex items-center justify-between gap-3 border-b pb-1.5 font-mono">
-                      <span className="text-muted-foreground">{k}</span>
-                      <span className="truncate text-foreground">{v}</span>
+                    <div key={k} className="flex min-w-0 items-center justify-between gap-4 border-b pb-1.5 font-mono">
+                      <Tooltip text={k.length > 24 ? k : ""} className="max-w-xs break-all font-mono text-[11px]">
+                        <span className="max-w-[45%] shrink-0 truncate text-muted-foreground">{k}</span>
+                      </Tooltip>
+                      <Tooltip text={v.length > 24 ? v : ""} className="max-w-xs break-all font-mono text-[11px]">
+                        <span className="min-w-0 flex-1 truncate text-right text-foreground">{v}</span>
+                      </Tooltip>
                     </div>
                   ))
                 )}
               </TabsContent>
 
-              <TabsContent value="Mounts" className="max-h-72 space-y-2 overflow-auto pt-3 text-xs">
+              <TabsContent value="Mounts" className="max-h-72 min-w-0 space-y-2 overflow-x-hidden overflow-y-auto pt-3 pr-1 text-xs">
                 {inspect.mounts.length === 0 ? (
                   <p className="text-muted-foreground">No volume mounts.</p>
                 ) : (
                   inspect.mounts.map((m, idx) => (
-                    <div key={idx} className="space-y-0.5 border-b pb-2 font-mono">
-                      <div className="truncate text-foreground">{m.source}</div>
-                      <div className="truncate text-muted-foreground">
-                        → {m.destination} ({m.rw ? "rw" : "ro"})
-                      </div>
+                    <div key={idx} className="min-w-0 space-y-0.5 border-b pb-2 font-mono">
+                      <Tooltip text={m.source.length > 40 ? m.source : ""} className="max-w-xs break-all font-mono text-[11px]">
+                        <div className="truncate text-foreground">{m.source}</div>
+                      </Tooltip>
+                      <Tooltip text={m.destination.length > 40 ? `${m.destination} (${m.rw ? "rw" : "ro"})` : ""} className="max-w-xs break-all font-mono text-[11px]">
+                        <div className="truncate text-muted-foreground">
+                          → {m.destination} ({m.rw ? "rw" : "ro"})
+                        </div>
+                      </Tooltip>
                     </div>
                   ))
                 )}

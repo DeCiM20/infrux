@@ -18,35 +18,10 @@ export class Storage {
 }
 
 export { Env, env } from "./env.js"
-export {
-  MalformedJsonError,
-  StorageConflictError,
-  StorageNotFoundError,
-} from "./store.js"
-export {
-  ConnectionsResource,
-  connections,
-} from "./resources/connections.js"
-export {
-  SshKeysResource,
-  sshKeys,
-  toPublicSshKeyMetadata,
-} from "./resources/ssh-keys.js"
-export {
-  ConnectionSchema,
-  type Connection,
-  type CreateConnectionInput,
-  type UpdateConnectionInput,
-} from "./types/connection.js"
-export {
-  SshKeyMetadataSchema,
-  type SshKeyMetadata,
-  type PublicSshKeyMetadata,
-  type ImportSshKeyInput,
-} from "./types/ssh-key.js"
-export {
-  InvalidIdError,
-  PathTraversalError,
-  assertSafeId,
-} from "./utils/paths.js"
+export { ConnectionsResource, connections } from "./resources/connections.js"
+export { SshKeysResource, sshKeys, toPublicSshKeyMetadata } from "./resources/ssh-keys.js"
+export { MalformedJsonError, StorageConflictError, StorageNotFoundError } from "./store.js"
+export { type Connection, ConnectionSchema, type CreateConnectionInput, type RegistryConfig, RegistryConfigSchema, type RegistryProvider, RegistryProviderSchema, type UpdateConnectionInput } from "./types/connection.js"
+export { type ImportSshKeyInput, type PublicSshKeyMetadata, type SshKeyMetadata, SshKeyMetadataSchema } from "./types/ssh-key.js"
 export { guard } from "./utils/guard.js"
+export { assertSafeId, InvalidIdError, PathTraversalError } from "./utils/paths.js"

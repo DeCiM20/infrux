@@ -1,5 +1,19 @@
 import { z } from "zod"
 
+export const RegistryProviderSchema = z.enum(["ghcr", "dockerhub", "custom"])
+
+export type RegistryProvider = z.infer<typeof RegistryProviderSchema>
+
+export const RegistryConfigSchema = z.object({
+  id: z.string().min(1),
+  provider: RegistryProviderSchema,
+  registryUrl: z.string().min(1),
+  username: z.string().min(1),
+  updatedAt: z.string(),
+})
+
+export type RegistryConfig = z.infer<typeof RegistryConfigSchema>
+
 export const ConnectionSchema = z.object({
   id: z.string().min(1),
   name: z.string().min(1),
@@ -10,6 +24,7 @@ export const ConnectionSchema = z.object({
   authMethod: z.literal("private_key").default("private_key"),
   sshKeyId: z.string().min(1),
   appsDir: z.string().min(1).nullable().default(null),
+  registries: z.array(RegistryConfigSchema).default([]),
   passphraseRequired: z.boolean().default(false),
   hostVerification: z.object({ strictHostKeyChecking: z.literal(true).default(true) }),
   createdAt: z.string(),
@@ -37,5 +52,6 @@ export interface UpdateConnectionInput {
   region?: string
   sshKeyId?: string
   appsDir?: string | null
+  registries?: RegistryConfig[]
   passphraseRequired?: boolean
 }

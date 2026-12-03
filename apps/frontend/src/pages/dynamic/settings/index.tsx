@@ -6,6 +6,7 @@ import { useWorkspace } from "~/context/workspace"
 import { api } from "~/lib/trpc"
 import { DangerZoneCard } from "./danger-zone-card"
 import { PreferencesCard } from "./preferences-card"
+import { ContainerRegistriesCard } from "./registries-card"
 import { ServerConnectionCard } from "./server-connection-card"
 
 export default function Settings() {
@@ -28,6 +29,7 @@ export default function Settings() {
       <div className="grid gap-6">
         <PreferencesCard />
         <ServerConnectionCard connected={connected} onStatusChange={refetchStatus} />
+        <ContainerRegistriesCard />
         <DangerZoneCard connected={connected} onStatusChange={refetchStatus} />
       </div>
     </>
