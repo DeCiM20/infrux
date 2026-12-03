@@ -51,6 +51,10 @@ export function getConnectionsDir(): string {
   return resolveSafePath(getDataDir(), "connections")
 }
 
+export function getDeploymentsDir(): string {
+  return resolveSafePath(getDataDir(), "deployments")
+}
+
 export function getSshDir(): string {
   return resolveSafePath(getDataDir(), "ssh")
 }

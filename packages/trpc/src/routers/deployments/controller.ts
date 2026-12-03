@@ -1,13 +1,14 @@
 import path from "node:path"
 import { deleteEphemeralKey, getEphemeralJson, setEphemeralJson } from "@servix/redis"
-import { connections } from "@servix/storage"
+import { connections, type DeploymentServiceSummary, deployments, StorageNotFoundError } from "@servix/storage"
 import { env } from "../../env.js"
 import { ssh } from "../../services/ssh.js"
 import type { Context } from "../../trpc.js"
 import { buildComposeYaml, collectEnvFiles } from "./compose.js"
-import type { DeployStackInput, ListNetworksInput } from "./schema.js"
+import type { DeployStackInput, ListDeploymentsInput, ListNetworksInput, RollbackDeploymentInput } from "./schema.js"
 
 const NETWORKS_CACHE_TTL_SECONDS = 120
+const MAX_OUTPUT_CHARS = 16_384
 
 export interface DockerNetworkItem {
   id: string
@@ -18,7 +19,57 @@ export interface DockerNetworkItem {
 
 async function resolveAppsDir(cid: string): Promise<string> {
   const conn = await connections.get(cid)
-  return conn?.appsDir ?? env.APPS_DIR
+  if (!conn) throw new StorageNotFoundError("Connection", cid)
+  return conn.appsDir ?? env.APPS_DIR
+}
+
+function truncateOutput(text: string): string {
+  if (text.length <= MAX_OUTPUT_CHARS) return text
+  return `...[truncated]\n${text.slice(-MAX_OUTPUT_CHARS)}`
+}
+
+function summarizeServices(input: DeployStackInput): { version: string; services: DeploymentServiceSummary[] } {
+  const services: DeploymentServiceSummary[] = input.services.map(svc => {
+    const registry = svc.registryUrl.trim().replace(/\/+$/, "")
+    const imagePath = svc.imagePath.trim()
+    const tag = svc.tag.trim()
+    return { identifier: svc.identifier.trim(), image: registry ? `${registry}/${imagePath}:${tag}` : `${imagePath}:${tag}` }
+  })
+
+  const firstTag = input.services[0]?.tag.trim() || "latest"
+  const version = input.services.length > 1 ? `${firstTag} (+${input.services.length - 1})` : firstTag
+  return { version, services }
+}
+
+async function invalidateDockerCaches(cid: string): Promise<void> {
+  await Promise.all([deleteEphemeralKey("docker", `${cid}:projects`), deleteEphemeralKey("docker", `${cid}:containers`), deleteEphemeralKey("docker", `${cid}:images`), deleteEphemeralKey("docker", `${cid}:networks`)])
+}
+
+async function executeRecordedDeploy(params: { cid: string; projectName: string; projectDir: string; version: string; services: DeploymentServiceSummary[]; trigger: "Manual" | "Rollback"; composeYaml: string; script: string; passphrase?: string }) {
+  const previousVersion = await deployments.getLastSuccessfulVersion(params.cid, params.projectName)
+  const record = await deployments.create({ cid: params.cid, projectName: params.projectName, version: params.version, previousVersion, services: params.services, status: "In progress", trigger: params.trigger, composeYaml: params.composeYaml })
+
+  const startedAt = Date.now()
+  try {
+    const res = await ssh.exec(params.cid, `sh -s <<'SERVIX_EOF'\n${params.script}\nSERVIX_EOF`, { passphrase: params.passphrase, timeoutMs: 300_000 })
+    const output = truncateOutput([res.stdout, res.stderr].filter(Boolean).join("\n").trim())
+    if (res.exitCode !== 0) throw new Error(output || `Failed to deploy "${params.projectName}"`)
+
+    await deployments.update(params.cid, record.id, { status: "Success", finishedAt: new Date().toISOString(), durationMs: Date.now() - startedAt, output })
+
+    await invalidateDockerCaches(params.cid)
+    return { ok: true, deploymentId: record.id, projectDir: params.projectDir, output }
+  } catch (err) {
+    const message = err instanceof Error ? err.message : `Failed to deploy "${params.projectName}"`
+    await deployments.update(params.cid, record.id, { status: "Failed", finishedAt: new Date().toISOString(), durationMs: Date.now() - startedAt, output: truncateOutput(message) })
+    throw err
+  }
+}
+
+export const list = async ({ input }: { ctx: Context; input: ListDeploymentsInput }) => {
+  const conn = await connections.get(input.cid)
+  if (!conn) throw new StorageNotFoundError("Connection", input.cid)
+  return deployments.list(input.cid)
 }
 
 export const networks = async ({ input }: { ctx: Context; input: ListNetworksInput }): Promise<DockerNetworkItem[]> => {
@@ -78,13 +129,40 @@ export const deploy = async ({ input }: { ctx: Context; input: DeployStackInput 
   lines.push("docker compose pull --ignore-buildable")
   lines.push(hasBuild ? "docker compose up -d --build" : "docker compose up -d")
 
-  const script = lines.join("\n")
-  const res = await ssh.exec(input.cid, `sh -s <<'SERVIX_EOF'\n${script}\nSERVIX_EOF`, { passphrase: input.passphrase, timeoutMs: 300_000 })
+  const { version, services } = summarizeServices(input)
+  return executeRecordedDeploy({
+    cid: input.cid,
+    projectName: input.projectName,
+    projectDir,
+    version,
+    services,
+    trigger: "Manual",
+    composeYaml,
+    script: lines.join("\n"),
+    passphrase: input.passphrase,
+  })
+}
 
-  const output = [res.stdout, res.stderr].filter(Boolean).join("\n").trim()
-  if (res.exitCode !== 0) throw new Error(output || `Failed to deploy "${input.projectName}"`)
+export const rollback = async ({ input }: { ctx: Context; input: RollbackDeploymentInput }) => {
+  const target = await deployments.get(input.cid, input.deploymentId)
+  if (!target) throw new StorageNotFoundError("Deployment", input.deploymentId)
+  if (!target.composeYaml) throw new Error("No compose snapshot is available for this deployment")
 
-  await Promise.all([deleteEphemeralKey("docker", `${input.cid}:projects`), deleteEphemeralKey("docker", `${input.cid}:containers`), deleteEphemeralKey("docker", `${input.cid}:images`), deleteEphemeralKey("docker", `${input.cid}:networks`)])
+  const appsDir = await resolveAppsDir(input.cid)
+  const projectDir = `${appsDir.replace(/\/+$/, "")}/${target.projectName}`
+  const composeB64 = Buffer.from(target.composeYaml, "utf8").toString("base64")
 
-  return { ok: true, projectDir, output }
+  const script = ["set -eu", `mkdir -p "${projectDir}"`, `printf "%s" "${composeB64}" | base64 -d > "${projectDir}/compose.yaml"`, `cd "${projectDir}"`, "docker compose pull --ignore-buildable", "docker compose up -d"].join("\n")
+
+  return executeRecordedDeploy({
+    cid: input.cid,
+    projectName: target.projectName,
+    projectDir,
+    version: target.version,
+    services: target.services,
+    trigger: "Rollback",
+    composeYaml: target.composeYaml,
+    script,
+    passphrase: input.passphrase,
+  })
 }

@@ -114,16 +114,12 @@ export default function NewDeployment() {
     if (!runValidation() || !cid) return
 
     try {
-      const res = await deployMutation.mutateAsync({
-        cid,
-        projectName: projectName.trim(),
-        networks,
-        services,
-      })
-      await Promise.all([utils.projects.list.invalidate(), utils.containers.list.invalidate()])
+      const res = await deployMutation.mutateAsync({ cid, projectName: projectName.trim(), networks, services })
+      await Promise.all([utils.deployments.list.invalidate({ cid }), utils.projects.list.invalidate(), utils.containers.list.invalidate()])
       toast.success(`Deployed ${projectName.trim()} to ${res.projectDir}`)
       navigate("/projects")
     } catch (err) {
+      await utils.deployments.list.invalidate({ cid })
       toast.error(err instanceof Error ? err.message : "Deployment failed")
     }
   }

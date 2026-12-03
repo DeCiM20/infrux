@@ -56,13 +56,17 @@ export const DeployServiceSchema = z.object({
   customLabels: z.array(DeployKeyValueSchema).default([]),
 })
 
+export const ListDeploymentsInputSchema = z.object({ cid: z.string().min(1) })
 export const ListNetworksInputSchema = z.object({ cid: z.string().min(1), force: z.boolean().default(false) })
+export const RollbackDeploymentInputSchema = z.object({ cid: z.string().min(1), deploymentId: z.string().min(1), passphrase: z.string().optional() })
 
 export const DeployStackInputSchema = z.object({ cid: z.string().min(1), projectName: safeProjectName, networks: z.array(DeployNetworkSchema).min(1), services: z.array(DeployServiceSchema).min(1), passphrase: z.string().optional() })
 
 export type DeployNetworkInput = z.infer<typeof DeployNetworkSchema>
 export type DeployServiceInput = z.infer<typeof DeployServiceSchema>
+export type ListDeploymentsInput = z.infer<typeof ListDeploymentsInputSchema>
 export type ListNetworksInput = z.infer<typeof ListNetworksInputSchema>
+export type RollbackDeploymentInput = z.infer<typeof RollbackDeploymentInputSchema>
 export type DeployStackInput = z.infer<typeof DeployStackInputSchema>
 
-export default { ListNetworksInputSchema, DeployStackInputSchema }
+export default { ListDeploymentsInputSchema, ListNetworksInputSchema, RollbackDeploymentInputSchema, DeployStackInputSchema }

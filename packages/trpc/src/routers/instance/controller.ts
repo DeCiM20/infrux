@@ -1,4 +1,4 @@
-import { connections, StorageNotFoundError, sshKeys } from "@servix/storage"
+import { connections, deployments, StorageNotFoundError, sshKeys } from "@servix/storage"
 import { ssh } from "../../services/ssh.js"
 import type { Context } from "../../trpc.js"
 import type { AddServerInput, ConnectionStatusInput, DisconnectServerInput, RemoveServerInput, TestConnectionInput, UpdateServerInput } from "./schema.js"
@@ -68,7 +68,7 @@ export const remove = async ({ input }: { ctx: Context; input: RemoveServerInput
   if (!conn) throw new StorageNotFoundError("Connection", input.cid)
 
   ssh.disconnect(input.cid)
-  await connections.delete(input.cid)
+  await Promise.all([connections.delete(input.cid), deployments.deleteForConnection(input.cid)])
 
   if (input.key) await sshKeys.delete(conn.sshKeyId)
 
