@@ -24,7 +24,8 @@ function formatUptime(seconds: number): string {
 
 function formatRate(bytesPerSec: number): { value: string; unit: string } {
   if (bytesPerSec >= 1024 * 1024) return { value: (bytesPerSec / (1024 * 1024)).toFixed(2), unit: "MB/s" }
-  return { value: (bytesPerSec / 1024).toFixed(0), unit: "KB/s" }
+  if (bytesPerSec >= 1024) return { value: (bytesPerSec / 1024).toFixed(1), unit: "KB/s" }
+  return { value: String(Math.round(bytesPerSec)), unit: "B/s" }
 }
 
 export default function Overview() {
