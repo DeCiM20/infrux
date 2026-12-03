@@ -23,9 +23,7 @@ function formatUptime(seconds: number): string {
 }
 
 function formatRate(bytesPerSec: number): { value: string; unit: string } {
-  if (bytesPerSec >= 1024 * 1024) {
-    return { value: (bytesPerSec / (1024 * 1024)).toFixed(2), unit: "MB/s" }
-  }
+  if (bytesPerSec >= 1024 * 1024) return { value: (bytesPerSec / (1024 * 1024)).toFixed(2), unit: "MB/s" }
   return { value: (bytesPerSec / 1024).toFixed(0), unit: "KB/s" }
 }
 
@@ -184,7 +182,7 @@ export default function Overview() {
             </div>
             <div className="text-xs text-muted-foreground">{metrics.disk.usagePercent.toFixed(1)}% used</div>
             <div className="border-t pt-2 text-xs text-muted-foreground">
-              {formatGb(metrics.disk.availableBytes)} GB available ({metrics.disk.mount})
+              {formatGb(metrics.disk.availableBytes)} GB available
             </div>
           </CardContent>
         </Card>

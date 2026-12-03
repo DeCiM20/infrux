@@ -1,5 +1,7 @@
 import { readFileSync } from "node:fs"
 import path from "node:path"
+import { connections } from "@servix/storage"
+import { env } from "../../env.js"
 import { ssh } from "../../services/ssh.js"
 import type { Context } from "../../trpc.js"
 import type { RunSetupStepInput, SetupStatusInput, SetupStep } from "./schema.js"
@@ -18,20 +20,27 @@ function execScriptCommand(script: string, args: (string | number)[] = []): stri
   return `sh -s${argClause} <<'SERVIX_EOF'\n${script}\nSERVIX_EOF`
 }
 
-function getStepArgs(input: RunSetupStepInput): (string | number)[] {
+async function resolveAppsDir(cid: string, override?: string): Promise<string> {
+  if (override) return override
+  const conn = await connections.get(cid)
+  return conn?.appsDir ?? env.APPS_DIR
+}
+
+function getStepArgs(input: RunSetupStepInput, appsDir: string): (string | number)[] {
   switch (input.step) {
     case "bootstrap":
-      return [input.appsDir]
+      return [appsDir]
     case "firewall":
       return [input.sshPort]
     case "traefik":
       if (!input.acmeEmail) throw new Error("ACME email is required to configure Traefik")
-      return [input.appsDir, input.acmeEmail]
+      return [appsDir, input.acmeEmail]
   }
 }
 
 export const status = async ({ input }: { ctx: Context; input: SetupStatusInput }): Promise<SetupStatus> => {
-  const result = await ssh.exec(input.cid, execScriptCommand(SCRIPTS.status, [input.appsDir]))
+  const appsDir = await resolveAppsDir(input.cid)
+  const result = await ssh.exec(input.cid, execScriptCommand(SCRIPTS.status, [appsDir]))
   if (result.exitCode !== 0 && !result.stdout) throw new Error(`Failed to check server setup status: ${result.stderr || "unknown error"}`)
   return JSON.parse(result.stdout.trim()) as SetupStatus
 }
@@ -43,14 +52,17 @@ function state(step: SetupStep, current: SetupStatus): void {
 }
 
 export const run = async ({ ctx, input }: { ctx: Context; input: RunSetupStepInput }) => {
-  const current = await status({ ctx, input: { cid: input.cid, appsDir: input.appsDir } })
+  const appsDir = await resolveAppsDir(input.cid, input.step === "bootstrap" ? input.appsDir : undefined)
+  const current = await status({ ctx, input: { cid: input.cid } })
   state(input.step, current)
 
-  const command = execScriptCommand(SCRIPTS[input.step], getStepArgs(input))
+  const command = execScriptCommand(SCRIPTS[input.step], getStepArgs(input, appsDir))
   const result = await ssh.exec(input.cid, command, { passphrase: input.passphrase, timeoutMs: 180_000 })
 
   const output = [result.stdout, result.stderr].filter(Boolean).join("\n").trim()
   if (result.exitCode !== 0) throw new Error(output || `Setup step "${input.step}" failed with exit code ${result.exitCode}`)
+
+  if (input.step === "bootstrap") await connections.update(input.cid, { appsDir })
 
   return { ok: true, step: input.step, output }
 }

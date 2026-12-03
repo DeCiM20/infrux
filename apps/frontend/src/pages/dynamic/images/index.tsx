@@ -1,5 +1,5 @@
+import { ArrowDownToLine, Boxes, HardDrive, Package, RefreshCw, Trash2 } from "lucide-react"
 import { useState } from "react"
-import { ArrowDownToLine, Boxes, HardDrive, Package, Trash2 } from "lucide-react"
 import { toast } from "sonner"
 import { Menu } from "~/components/extra/action-menu"
 import { CopyButton } from "~/components/extra/copy-button"
@@ -10,84 +10,108 @@ import { PageHeading } from "~/components/extra/page-heading"
 import { Panel } from "~/components/extra/panel"
 import { SearchInput } from "~/components/extra/search-input"
 import { Select } from "~/components/extra/select"
+import { Spinner } from "~/components/extra/spinner"
 import { Badge } from "~/components/extra/status-badge"
 import { Button } from "~/components/ui/button"
 import { Input } from "~/components/ui/input"
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "~/components/ui/table"
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "~/components/ui/table"
+import { useWorkspace } from "~/context/workspace"
+import { api, type RouterOutputsClient } from "~/lib/trpc"
+import { ImagesLoader } from "./loader"
 
-type ImageRecord = {
-  id: string
-  repository: string
-  tag: string
-  size: number
-  used: boolean
-  created: string
-}
+type ImageItem = RouterOutputsClient["images"]["list"][number]
 
 export default function Images() {
-  const [images, setImages] = useState<ImageRecord[]>([])
-  const operate = async (m: string, fn?: () => void) => {
-    fn?.()
-    toast.success(m)
-  }
+  const { cid } = useWorkspace()
+  const utils = api.useUtils()
+
+  const { data: images, isLoading, isFetching, isError, error } = api.images.list.useQuery({ cid }, { retry: false })
+
+  const mutations = { pull: api.images.pull.useMutation(), remove: api.images.remove.useMutation(), prune: api.images.prune.useMutation() }
+
+  const busy = Object.values(mutations).some(m => m.isPending)
 
   const [query, setQuery] = useState("")
   const [filter, setFilter] = useState("All images")
-  const [pull, setPull] = useState(false)
-  const [image, setImage] = useState("")
+  const [pullOpen, setPullOpen] = useState(false)
+  const [repository, setRepository] = useState("")
   const [tag, setTag] = useState("latest")
 
-  const visible = images.filter(
-    (i) =>
-      (filter === "All images" || (filter === "In use" ? i.used : !i.used)) &&
-      (`${i.repository}:${i.tag}`.toLowerCase().includes(query.toLowerCase())),
-  )
-
-  const totalMb = images.reduce((sum, i) => sum + i.size, 0)
-  const unusedCount = images.filter((i) => !i.used).length
-
-  function handlePull(e: React.FormEvent) {
-    e.preventDefault()
-    if (!image.trim()) return
-    const next: ImageRecord = {
-      id: `sha256:${Math.random().toString(16).slice(2, 14)}`,
-      repository: image.trim(),
-      tag: tag.trim() || "latest",
-      size: 0,
-      used: false,
-      created: "Just now",
-    }
-    operate(`Pulled ${next.repository}:${next.tag}`, () => {
-      setImages((prev) => [next, ...prev])
-      setPull(false)
-      setImage("")
-      setTag("latest")
-    })
+  async function refreshList(force = true) {
+    const fresh = await utils.images.list.fetch({ cid, force })
+    utils.images.list.setData({ cid }, fresh)
   }
 
-  function pruneUnused() {
-    operate(`Pruned ${unusedCount} unused images`, () =>
-      setImages((prev) => prev.filter((i) => i.used)),
+  if (isLoading) return <ImagesLoader />
+
+  if (isError || !images) {
+    return (
+      <>
+        <PageHeading title="Images" description="Manage Docker images cached on this host.">
+          <Button variant="secondary" onClick={() => refreshList(true)} disabled={isFetching}>
+            <RefreshCw size={14} className={isFetching ? "animate-spin" : ""} />
+            Retry
+          </Button>
+        </PageHeading>
+        <div className="rounded-lg border border-destructive/40 bg-destructive/10 px-4 py-3 text-xs text-destructive">Failed to fetch images: {error?.message ?? "SSH connection error"}</div>
+      </>
     )
+  }
+
+  const visible = images.filter(i => (filter === "All images" || (filter === "In use" ? i.used : !i.used)) && `${i.repository}:${i.tag}`.toLowerCase().includes(query.toLowerCase()))
+
+  const totalMb = images.reduce((sum, i) => sum + i.sizeMb, 0)
+  const unusedCount = images.filter(i => !i.used).length
+
+  async function handlePull(e: React.FormEvent) {
+    e.preventDefault()
+    if (!repository.trim()) return
+    try {
+      await mutations.pull.mutateAsync({ cid, repository: repository.trim(), tag: tag.trim() || "latest" })
+      toast.success(`Pulled ${repository.trim()}:${tag.trim() || "latest"}`)
+      setPullOpen(false)
+      setRepository("")
+      setTag("latest")
+      await refreshList(true)
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to pull image")
+    }
+  }
+
+  async function handleRemove(img: ImageItem) {
+    try {
+      await mutations.remove.mutateAsync({ cid, imageId: img.id })
+      toast.success(`Removed ${img.repository}:${img.tag}`)
+      await refreshList(true)
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to remove image")
+    }
+  }
+
+  async function handlePrune() {
+    try {
+      await mutations.prune.mutateAsync({ cid })
+      toast.success("Pruned unused images")
+      await refreshList(true)
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to prune images")
+    }
   }
 
   return (
     <>
       <PageHeading title="Images" description="Manage Docker images cached on this host.">
+        <Button variant="secondary" onClick={() => refreshList(true)} disabled={isFetching}>
+          <RefreshCw size={14} className={isFetching ? "animate-spin" : ""} />
+          Refresh
+        </Button>
         {unusedCount > 0 && (
-          <Button variant="secondary" onClick={pruneUnused}>
-            <Trash2 size={14} />
+          <Button variant="secondary" disabled={busy} onClick={handlePrune}>
+            {mutations.prune.isPending ? <Spinner size={14} /> : <Trash2 size={14} />}
             Prune unused ({unusedCount})
           </Button>
         )}
-        <Button variant="default" onClick={() => setPull(true)}>
+        <Button variant="default" onClick={() => setPullOpen(true)}>
           <ArrowDownToLine size={15} />
           Pull image
         </Button>
@@ -106,18 +130,8 @@ export default function Images() {
 
       <Panel>
         <div className="flex flex-wrap items-center justify-between gap-3 pb-4">
-          <SearchInput
-            value={query}
-            onChange={setQuery}
-            placeholder="Search images..."
-            className="w-full max-w-xs"
-          />
-          <Select
-            value={filter}
-            onChange={setFilter}
-            options={["All images", "In use", "Unused"]}
-            className="w-36"
-          />
+          <SearchInput value={query} onChange={setQuery} placeholder="Search images..." className="w-full max-w-xs" />
+          <Select value={filter} onChange={setFilter} options={["All images", "In use", "Unused"]} className="w-36" />
         </div>
 
         {visible.length === 0 ? (
@@ -126,7 +140,7 @@ export default function Images() {
             title="No images found"
             description="Pull a Docker image or adjust your search filter."
             action={
-              <Button variant="default" onClick={() => setPull(true)}>
+              <Button variant="default" onClick={() => setPullOpen(true)}>
                 <ArrowDownToLine size={14} />
                 Pull image
               </Button>
@@ -146,8 +160,8 @@ export default function Images() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {visible.map((img) => (
-                <TableRow key={img.id}>
+              {visible.map(img => (
+                <TableRow key={`${img.id}-${img.repository}-${img.tag}`}>
                   <TableCell className="font-medium">{img.repository}</TableCell>
                   <TableCell>
                     <Badge>{img.tag}</Badge>
@@ -159,11 +173,9 @@ export default function Images() {
                     </span>
                   </TableCell>
                   <TableCell>
-                    <Badge tone={img.used ? "green" : "neutral"}>
-                      {img.used ? "In use" : "Unused"}
-                    </Badge>
+                    <Badge tone={img.used ? "green" : "neutral"}>{img.used ? "In use" : "Unused"}</Badge>
                   </TableCell>
-                  <TableCell className="font-mono text-xs">{img.size} MB</TableCell>
+                  <TableCell className="font-mono text-xs">{img.sizeMb} MB</TableCell>
                   <TableCell className="text-xs text-muted-foreground">{img.created}</TableCell>
                   <TableCell>
                     <Menu
@@ -172,11 +184,8 @@ export default function Images() {
                           label: "Remove image",
                           icon: <Trash2 size={14} />,
                           danger: true,
-                          disabled: img.used,
-                          onClick: () =>
-                            operate(`Removed ${img.repository}:${img.tag}`, () =>
-                              setImages((prev) => prev.filter((x) => x.id !== img.id)),
-                            ),
+                          disabled: img.used || busy,
+                          onClick: () => handleRemove(img),
                         },
                       ]}
                     />
@@ -188,24 +197,20 @@ export default function Images() {
         )}
       </Panel>
 
-      <Modal open={pull} onOpenChange={setPull} title="Pull Docker image">
+      <Modal open={pullOpen} onOpenChange={setPullOpen} title="Pull Docker image">
         <form onSubmit={handlePull} className="grid gap-4">
           <Field label="Repository">
-            <Input
-              required
-              placeholder="ghcr.io/org/app"
-              value={image}
-              onChange={(e) => setImage(e.target.value)}
-            />
+            <Input required placeholder="ghcr.io/org/app" value={repository} onChange={e => setRepository(e.target.value)} />
           </Field>
           <Field label="Tag">
-            <Input value={tag} onChange={(e) => setTag(e.target.value)} />
+            <Input value={tag} onChange={e => setTag(e.target.value)} />
           </Field>
           <div className="flex justify-end gap-2">
-            <Button type="button" variant="secondary" onClick={() => setPull(false)}>
+            <Button type="button" variant="secondary" onClick={() => setPullOpen(false)}>
               Cancel
             </Button>
-            <Button type="submit" variant="default">
+            <Button type="submit" variant="default" disabled={mutations.pull.isPending}>
+              {mutations.pull.isPending && <Spinner size={14} />}
               Pull
             </Button>
           </div>

@@ -1,5 +1,5 @@
 import { procedure, router } from "../../trpc.js"
-import { action, bulk, create, inspect, list, logs } from "./controller.js"
+import { action, bulk, inspect, list, logs } from "./controller.js"
 import schema from "./schema.js"
 
 export default router({
@@ -7,6 +7,5 @@ export default router({
   inspect: procedure.input(schema.InspectContainerInputSchema).query(inspect),
   logs: procedure.input(schema.ContainerLogsInputSchema).query(logs),
   action: procedure.input(schema.ContainerActionInputSchema).mutation(action),
-  bulk: procedure.input(schema.BulkContainerActionInputSchema).mutation(bulk),
-  create: procedure.input(schema.CreateContainerInputSchema).mutation(create),
+  bulk: procedure.input(schema.BulkContainerActionInputSchema).mutation(bulk)
 })

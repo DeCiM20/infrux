@@ -3,7 +3,7 @@ import path from "node:path"
 import { deleteEphemeralKey, getEphemeralJson, setEphemeralJson } from "@servix/redis"
 import { ssh } from "../../services/ssh.js"
 import type { Context } from "../../trpc.js"
-import type { BulkContainerActionInput, ContainerActionInput, ContainerLogsInput, CreateContainerInput, InspectContainerInput, ListContainersInput } from "./schema.js"
+import type { BulkContainerActionInput, ContainerActionInput, ContainerLogsInput, InspectContainerInput, ListContainersInput } from "./schema.js"
 
 const LIST_SCRIPT = readFileSync(path.join(import.meta.dirname, "scripts", "list.sh"), "utf8").replaceAll("\r\n", "\n").trim()
 
@@ -179,17 +179,6 @@ export const bulk = async ({ input }: { ctx: Context; input: BulkContainerAction
 
   await deleteEphemeralKey("docker", `${input.cid}:containers`)
   return { ok: true }
-}
-
-export const create = async ({ input }: { ctx: Context; input: CreateContainerInput }) => {
-  const portArgs = input.ports ? input.ports.split(",").map(p => p.trim()).filter(Boolean).map(p => `-p "${p}"`).join(" ") : ""
-
-  const cmd = `docker run -d --name "${input.name}" ${portArgs} "${input.image}"`
-  const res = await ssh.exec(input.cid, cmd, { timeoutMs: 60_000 })
-  if (res.exitCode !== 0) throw new Error(res.stderr || `Failed to create container "${input.name}"`)
-
-  await deleteEphemeralKey("docker", `${input.cid}:containers`)
-  return { ok: true, id: res.stdout.trim() }
 }
 
 export interface ContainerLogLine {

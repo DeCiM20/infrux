@@ -8,6 +8,8 @@ export const ROUTE_PAGES: Record<string, Page> = { "/": "Overview", "/containers
 
 export type InstanceItem = RouterOutputsClient["instance"]["list"][number]
 
+export type ThemeMode = "dark" | "light" | "system"
+
 export type Workspace = {
   instances: InstanceItem[]
   loading: boolean
@@ -15,8 +17,8 @@ export type Workspace = {
   cid: string
   setCid: (cid: string) => void
   active: InstanceItem
-  theme: string
-  setTheme: (theme: string) => void
+  theme: ThemeMode
+  setTheme: (theme: ThemeMode) => void
 }
 
 export const WorkspaceContext = createContext<Workspace | null>(null)

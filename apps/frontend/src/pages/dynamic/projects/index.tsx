@@ -1,214 +1,158 @@
+import { ChevronDown, ChevronRight, FolderClosed, Play, Plus, RefreshCw, RotateCw, Square, Trash2 } from "lucide-react"
 import { useState } from "react"
-import {
-  ChevronDown,
-  ChevronRight,
-  FolderClosed,
-  Play,
-  Plus,
-  Rocket,
-  RotateCw,
-  Square,
-  Terminal,
-  Trash2,
-} from "lucide-react"
-import { useNavigate } from "react-router-dom"
 import { toast } from "sonner"
 import { Menu } from "~/components/extra/action-menu"
 import { Empty } from "~/components/extra/empty-state"
-import { Field } from "~/components/extra/field"
 import { ContainerIcon } from "~/components/extra/icons"
-import { Modal } from "~/components/extra/modal"
 import { PageHeading } from "~/components/extra/page-heading"
 import { Panel } from "~/components/extra/panel"
 import { SearchInput } from "~/components/extra/search-input"
 import { Status } from "~/components/extra/status-badge"
 import { Button } from "~/components/ui/button"
 import { Card, CardContent, CardHeader } from "~/components/ui/card"
-import { Input } from "~/components/ui/input"
+import { useWorkspace } from "~/context/workspace"
+import { api, type RouterOutputsClient } from "~/lib/trpc"
+import { CreateProjectModal } from "./components/create-project-modal"
+import { FileEditorModal } from "./components/file-editor-modal"
+import { ProjectExpanded } from "./components/project-expanded"
+import { ProjectsLoader } from "./loader"
 
-type Project = {
-  name: string
-  slug: string
-  directory: string
-  file: string
-  services: number
-  status: "Running" | "Stopped"
-  updated: string
-}
+type ProjectItem = RouterOutputsClient["projects"]["list"][number]
 
 export default function Projects() {
-  const navigate = useNavigate()
-  const [projects, setProjects] = useState<Project[]>([])
-  const operate = async (m: string, fn?: () => void) => {
-    fn?.()
-    toast.success(m)
-  }
+  const { cid } = useWorkspace()
+  const utils = api.useUtils()
+
+  const { data: projects, isLoading, isFetching, isError, error } = api.projects.list.useQuery({ cid }, { retry: false })
+
+  const actionMutation = api.projects.action.useMutation()
 
   const [query, setQuery] = useState("")
   const [expanded, setExpanded] = useState<string[]>([])
-  const [register, setRegister] = useState(false)
-  const [name, setName] = useState("")
-  const [directory, setDirectory] = useState("")
-  const [file, setFile] = useState("docker-compose.yml")
+  const [createOpen, setCreateOpen] = useState(false)
+  const [editing, setEditing] = useState<{ name: string; path: string } | null>(null)
 
-  const visible = projects.filter((p) =>
-    `${p.name} ${p.directory}`.toLowerCase().includes(query.toLowerCase()),
-  )
+  async function refreshList(force = true) {
+    const fresh = await utils.projects.list.fetch({ cid, force })
+    utils.projects.list.setData({ cid }, fresh)
+  }
 
-  function toggleExpand(slug: string) {
-    setExpanded((prev) =>
-      prev.includes(slug) ? prev.filter((x) => x !== slug) : [...prev, slug],
+  if (isLoading) return <ProjectsLoader />
+
+  if (isError || !projects) {
+    return (
+      <>
+        <PageHeading title="Projects" description="Manage Docker Compose stacks registered on this server.">
+          <Button variant="secondary" onClick={() => refreshList(true)} disabled={isFetching}>
+            <RefreshCw size={14} className={isFetching ? "animate-spin" : ""} />
+            Retry
+          </Button>
+        </PageHeading>
+        <div className="rounded-lg border border-destructive/40 bg-destructive/10 px-4 py-3 text-xs text-destructive">Failed to fetch projects: {error?.message ?? "SSH connection error"}</div>
+      </>
     )
   }
 
-  function projectAction(project: Project, action: "Start" | "Stop" | "Restart" | "Remove") {
-    if (action === "Remove") {
-      operate(`Removed ${project.name}`, () =>
-        setProjects((prev) => prev.filter((p) => p.slug !== project.slug)),
-      )
-      return
-    }
-    const nextStatus = action === "Stop" ? "Stopped" : "Running"
-    operate(`${action}ed ${project.name}`, () =>
-      setProjects((prev) =>
-        prev.map((p) =>
-          p.slug === project.slug
-            ? { ...p, status: nextStatus, updated: "Just now" }
-            : p,
-        ),
-      ),
-    )
+  const visible = projects.filter(p => `${p.name} ${p.directory}`.toLowerCase().includes(query.toLowerCase()))
+
+  function toggleExpand(name: string) {
+    setExpanded(prev => (prev.includes(name) ? prev.filter(x => x !== name) : [...prev, name]))
   }
 
-  function handleRegister(e: React.FormEvent) {
-    e.preventDefault()
-    if (!name.trim() || !directory.trim()) return
-    const next: Project = {
-      name: name.trim(),
-      slug: name.trim().toLowerCase().replace(/[^a-z0-9]+/g, "-"),
-      directory: directory.trim(),
-      file: file.trim() || "docker-compose.yml",
-      services: 0,
-      status: "Stopped",
-      updated: "Just now",
+  async function handleAction(project: ProjectItem, action: "start" | "stop" | "restart" | "down") {
+    try {
+      await actionMutation.mutateAsync({ cid, project: project.name, action })
+      toast.success(`Project ${project.name}: ${action} completed`)
+      await refreshList(true)
+      await utils.projects.services.invalidate({ cid, project: project.name })
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : `Failed to ${action} ${project.name}`)
     }
-    operate(`Registered ${next.name}`, () => {
-      setProjects((prev) => [next, ...prev])
-      setRegister(false)
-      setName("")
-      setDirectory("")
-      setFile("docker-compose.yml")
-    })
   }
 
   return (
     <>
-      <PageHeading
-        title="Projects"
-        description="Manage Docker Compose stacks registered on this server."
-      >
-        <Button variant="default" onClick={() => setRegister(true)}>
+      <PageHeading title="Projects" description="Manage Docker Compose stacks in your applications directory.">
+        <Button variant="secondary" onClick={() => refreshList(true)} disabled={isFetching}>
+          <RefreshCw size={14} className={isFetching ? "animate-spin" : ""} />
+          Refresh
+        </Button>
+        <Button variant="default" onClick={() => setCreateOpen(true)}>
           <Plus size={15} />
-          Register project
+          New project
         </Button>
       </PageHeading>
 
       <Panel>
         <div className="pb-4">
-          <SearchInput
-            value={query}
-            onChange={setQuery}
-            placeholder="Search projects..."
-            className="w-full max-w-xs"
-          />
+          <SearchInput value={query} onChange={setQuery} placeholder="Search projects..." className="w-full max-w-xs" />
         </div>
 
         {visible.length === 0 ? (
           <Empty
             icon={<FolderClosed size={18} />}
-            title="No Compose projects registered"
-            description="Register a Docker Compose project directory to manage its lifecycle."
+            title="No projects found"
+            description="No project directories found on this server."
             action={
-              <Button variant="default" onClick={() => setRegister(true)}>
+              <Button variant="default" onClick={() => setCreateOpen(true)}>
                 <Plus size={14} />
-                Register project
+                New project
               </Button>
             }
           />
         ) : (
           <div className="grid gap-3">
-            {visible.map((p) => {
-              const isOpen = expanded.includes(p.slug)
+            {visible.map(p => {
+              const isOpen = expanded.includes(p.name)
               return (
-                <Card key={p.slug} className="py-0">
+                <Card key={p.name} className="py-0">
                   <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3 py-4">
-                    <button
-                      type="button"
-                      className="flex items-center gap-3 text-left"
-                      onClick={() => toggleExpand(p.slug)}
-                    >
-                      {isOpen ? (
-                        <ChevronDown size={16} className="text-muted-foreground" />
-                      ) : (
-                        <ChevronRight size={16} className="text-muted-foreground" />
-                      )}
+                    <button type="button" className="flex items-center gap-3 text-left" onClick={() => toggleExpand(p.name)}>
+                      {isOpen ? <ChevronDown size={16} className="text-muted-foreground" /> : <ChevronRight size={16} className="text-muted-foreground" />}
                       <ContainerIcon />
                       <div>
-                        <div className="flex items-center gap-2 text-sm font-medium">
+                        <div className="flex items-center gap-2 text-sm font-medium tracking-wide">
                           <span>{p.name}</span>
                           <Status status={p.status} />
                         </div>
-                        <div className="font-mono text-xs text-muted-foreground">
-                          {p.directory}/{p.file}
+                        <div className="font-mono text-[10px] tracking-wider mt-1 text-muted-foreground">
+                          {p.directory}
+                          {p.composeFile ? `/${p.composeFile}` : ""}
                         </div>
                       </div>
                     </button>
 
                     <div className="flex items-center gap-2">
-                      <span className="text-xs text-muted-foreground">
-                        {p.services} services · {p.updated}
-                      </span>
-                      <Button
-                        size="sm"
-                        variant="secondary"
-                        onClick={() => navigate("/deployments")}
-                      >
-                        <Rocket size={13} />
-                        Deploy
-                      </Button>
+                      <span className="text-xs text-muted-foreground tracking-widest">{p.composeStatus}</span>
                       <Menu
                         items={[
                           {
                             label: p.status === "Running" ? "Stop" : "Start",
                             icon: p.status === "Running" ? <Square size={14} /> : <Play size={14} />,
-                            onClick: () =>
-                              projectAction(p, p.status === "Running" ? "Stop" : "Start"),
+                            disabled: actionMutation.isPending || !p.composeFile,
+                            onClick: () => handleAction(p, p.status === "Running" ? "stop" : "start"),
                           },
                           {
                             label: "Restart",
                             icon: <RotateCw size={14} />,
-                            onClick: () => projectAction(p, "Restart"),
+                            disabled: actionMutation.isPending || !p.composeFile,
+                            onClick: () => handleAction(p, "restart"),
                           },
                           {
-                            label: "Logs",
-                            icon: <Terminal size={14} />,
-                            onClick: () =>
-                              navigate(`/logs?container=${encodeURIComponent(p.name)}`),
-                          },
-                          {
-                            label: "Unregister",
+                            label: "Compose down",
                             icon: <Trash2 size={14} />,
                             danger: true,
                             separator: true,
-                            onClick: () => projectAction(p, "Remove"),
+                            disabled: actionMutation.isPending || !p.composeFile,
+                            onClick: () => handleAction(p, "down"),
                           },
                         ]}
                       />
                     </div>
                   </CardHeader>
                   {isOpen && (
-                    <CardContent className="border-t py-3 text-xs text-muted-foreground">
-                      Connect the Docker Compose inspect endpoint to list services for {p.name}.
+                    <CardContent className="border-t py-4">
+                      <ProjectExpanded cid={cid} name={p.name} onOpenFile={path => setEditing({ name: p.name, path })} />
                     </CardContent>
                   )}
                 </Card>
@@ -218,42 +162,9 @@ export default function Projects() {
         )}
       </Panel>
 
-      <Modal open={register} onOpenChange={setRegister} title="Register Compose project">
-        <form onSubmit={handleRegister} className="grid gap-4">
-          <Field label="Project name">
-            <Input
-              required
-              placeholder="acme-platform"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-            />
-          </Field>
-          <Field label="Directory path on server">
-            <Input
-              required
-              className="font-mono text-xs"
-              placeholder="/opt/acme"
-              value={directory}
-              onChange={(e) => setDirectory(e.target.value)}
-            />
-          </Field>
-          <Field label="Compose file">
-            <Input
-              className="font-mono text-xs"
-              value={file}
-              onChange={(e) => setFile(e.target.value)}
-            />
-          </Field>
-          <div className="flex justify-end gap-2">
-            <Button type="button" variant="secondary" onClick={() => setRegister(false)}>
-              Cancel
-            </Button>
-            <Button type="submit" variant="default">
-              Register
-            </Button>
-          </div>
-        </form>
-      </Modal>
+      <CreateProjectModal cid={cid} open={createOpen} onOpenChange={setCreateOpen} onCreated={() => refreshList(true)} />
+
+      <FileEditorModal cid={cid} target={editing} onClose={() => setEditing(null)} />
     </>
   )
 }

@@ -17,15 +17,14 @@ import { SetupLoader } from "./loader"
 type SetupStepId = "bootstrap" | "firewall" | "traefik"
 
 export default function SetupPage() {
-  const { active, cid } = useWorkspace()
-  const [appsDir, setAppsDir] = useState("/srv/apps")
-  const [checkedAppsDir, setCheckedAppsDir] = useState("/srv/apps")
+  const { active, cid, refetchInstances } = useWorkspace()
+  const [appsDir, setAppsDir] = useState(active.appsDir ?? "/srv/apps")
   const [sshPort, setSshPort] = useState(String(active.port))
   const [acmeEmail, setAcmeEmail] = useState("")
   const [activeStep, setActiveStep] = useState<SetupStepId | null>(null)
   const [lastOutput, setLastOutput] = useState<string>("")
 
-  const { data: status, isLoading, isFetching, isError, error, refetch } = api.setup.status.useQuery({ cid, appsDir: checkedAppsDir }, { retry: false })
+  const { data: status, isLoading, isFetching, isError, error, refetch } = api.setup.status.useQuery({ cid }, { retry: false })
 
   const mutation = api.setup.run.useMutation()
 
@@ -34,11 +33,10 @@ export default function SetupPage() {
 
     setActiveStep(step)
     try {
-      const res = await mutation.mutateAsync({ cid, step, appsDir, sshPort: Number(sshPort) || active.port, acmeEmail: step === "traefik" ? acmeEmail.trim() : undefined })
+      const res = await mutation.mutateAsync({ cid, step, appsDir: step === "bootstrap" ? appsDir.trim() : undefined, sshPort: Number(sshPort) || active.port, acmeEmail: step === "traefik" ? acmeEmail.trim() : undefined })
       setLastOutput(res.output || `${label} completed successfully.`)
       toast.success(`${label} completed`)
-      setCheckedAppsDir(appsDir)
-      await refetch()
+      await Promise.all([refetch(), refetchInstances()])
     } catch (err) {
       const msg = err instanceof Error ? err.message : `${label} failed`
       setLastOutput(msg)
@@ -56,14 +54,7 @@ export default function SetupPage() {
     return (
       <>
         <PageHeading title="Server Setup" description={`Optional bootstrap steps for ${active.name} (${active.host}).`}>
-          <Button
-            variant="secondary"
-            onClick={() => {
-              setCheckedAppsDir(appsDir)
-              refetch()
-            }}
-            disabled={isFetching}
-          >
+          <Button variant="secondary" onClick={() => refetch()} disabled={isFetching}>
             <RefreshCw size={14} className={isFetching ? "animate-spin" : ""} />
             Retry
           </Button>
@@ -78,14 +69,7 @@ export default function SetupPage() {
   return (
     <>
       <PageHeading title="Server Setup" description={`Optional bootstrap steps for ${active.name} (${active.host}).`}>
-        <Button
-          variant="secondary"
-          onClick={() => {
-            setCheckedAppsDir(appsDir)
-            refetch()
-          }}
-          disabled={isFetching}
-        >
+        <Button variant="secondary" onClick={() => refetch()} disabled={isFetching}>
           <RefreshCw size={14} className={isFetching ? "animate-spin" : ""} />
           Refresh status
         </Button>
@@ -109,7 +93,7 @@ export default function SetupPage() {
             <CheckLine>Apps directory: {status?.appsDirExists ? "Ready" : "Not created"}</CheckLine>
           </div>
           <div className="flex flex-wrap items-end justify-between gap-3">
-            <div className="w-full max-w-sm">
+            <div className="min-w-60 flex-1">
               <Field label="Applications directory">
                 <Input className="font-mono text-xs" disabled={ready || running} value={appsDir} onChange={e => setAppsDir(e.target.value)} />
               </Field>

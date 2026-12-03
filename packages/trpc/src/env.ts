@@ -4,6 +4,7 @@ export const schema = z.object({
   // Deployment
   NODE_ENV: z.enum(["development", "production"]).default("development"),
   CLIENT_URL: z.string().min(1).default("http://localhost:5173"),
+  APPS_DIR: z.string().min(1).regex(/^\/[a-zA-Z0-9/_-]+$/).default("/srv/apps"),
 })
 
 type EnvType = z.infer<typeof schema>

@@ -1,11 +1,10 @@
-import { Play, Plus, RefreshCw, RotateCw, Square, Terminal, Trash2 } from "lucide-react"
+import { Play, RefreshCw, RotateCw, Square, Terminal, Trash2 } from "lucide-react"
 import { useMemo, useState } from "react"
 import { useNavigate } from "react-router-dom"
 import { toast } from "sonner"
 import { Menu } from "~/components/extra/action-menu"
 import { CopyButton } from "~/components/extra/copy-button"
 import { Empty } from "~/components/extra/empty-state"
-import { Field } from "~/components/extra/field"
 import { ContainerIcon } from "~/components/extra/icons"
 import { Modal } from "~/components/extra/modal"
 import { PageHeading } from "~/components/extra/page-heading"
@@ -16,7 +15,6 @@ import { Spinner } from "~/components/extra/spinner"
 import { Status } from "~/components/extra/status-badge"
 import { Button } from "~/components/ui/button"
 import { Checkbox } from "~/components/ui/checkbox"
-import { Input } from "~/components/ui/input"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "~/components/ui/table"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "~/components/ui/tabs"
 import { useWorkspace } from "~/context/workspace"
@@ -37,18 +35,13 @@ export default function Containers() {
   const [selected, setSelected] = useState<string[]>([])
   const [inspectTarget, setInspectTarget] = useState<Container | null>(null)
   const [tab, setTab] = useState("Overview")
-  const [createOpen, setCreateOpen] = useState(false)
-  const [name, setName] = useState("")
-  const [image, setImage] = useState("")
-  const [ports, setPorts] = useState("")
 
   const { data: inspect, isLoading: isInspectLoading } = api.containers.inspect.useQuery({ cid, containerId: inspectTarget?.id ?? "" }, { enabled: Boolean(inspectTarget), retry: false })
 
   const action = api.containers.action.useMutation()
   const bulk = api.containers.bulk.useMutation()
-  const create = api.containers.create.useMutation()
 
-  const busy = action.isPending || bulk.isPending || create.isPending
+  const busy = action.isPending || bulk.isPending
 
   async function refreshList(force = true) {
     const fresh = await utils.containers.list.fetch({ cid, force })
@@ -109,32 +102,12 @@ export default function Containers() {
     }
   }
 
-  async function handleCreate(e: React.FormEvent) {
-    e.preventDefault()
-    if (!name.trim() || !image.trim()) return
-    try {
-      await create.mutateAsync({ cid, name: name.trim(), image: image.trim(), ports: ports.trim() || undefined })
-      toast.success(`Created container ${name.trim()}`)
-      setCreateOpen(false)
-      setName("")
-      setImage("")
-      setPorts("")
-      await refreshList(true)
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Failed to create container")
-    }
-  }
-
   return (
     <>
       <PageHeading title="Containers" description="Monitor and manage the services running on your server.">
         <Button variant="secondary" onClick={() => refreshList(true)} disabled={isFetching}>
           <RefreshCw size={14} className={isFetching ? "animate-spin" : ""} />
           Refresh
-        </Button>
-        <Button variant="default" onClick={() => setCreateOpen(true)}>
-          <Plus size={15} />
-          Create container
         </Button>
       </PageHeading>
 
@@ -176,16 +149,7 @@ export default function Containers() {
         )}
 
         {visible.length === 0 ? (
-          <Empty
-            title="No containers found"
-            description="No containers match your current filter on this server."
-            action={
-              <Button variant="default" onClick={() => setCreateOpen(true)}>
-                <Plus size={14} />
-                Create container
-              </Button>
-            }
-          />
+          <Empty title="No containers found" description="No containers match your current filter on this server." />
         ) : (
           <Table>
             <TableHeader>
@@ -350,29 +314,6 @@ export default function Containers() {
               </TabsContent>
             </Tabs>
           ))}
-      </Modal>
-
-      <Modal open={createOpen} onOpenChange={setCreateOpen} title="Create container">
-        <form onSubmit={handleCreate} className="grid gap-4">
-          <Field label="Container name">
-            <Input required placeholder="web-app" value={name} onChange={e => setName(e.target.value)} />
-          </Field>
-          <Field label="Image">
-            <Input required placeholder="nginx:alpine" value={image} onChange={e => setImage(e.target.value)} />
-          </Field>
-          <Field label="Ports (optional)" hint="Comma-separated, e.g. 8080:80">
-            <Input placeholder="8080:80" value={ports} onChange={e => setPorts(e.target.value)} />
-          </Field>
-          <div className="flex justify-end gap-2">
-            <Button type="button" variant="secondary" onClick={() => setCreateOpen(false)}>
-              Cancel
-            </Button>
-            <Button type="submit" variant="default" disabled={create.isPending}>
-              {create.isPending && <Spinner size={14} />}
-              Create
-            </Button>
-          </div>
-        </form>
       </Modal>
     </>
   )

@@ -1,8 +1,9 @@
 import { type ReactNode, useEffect, useState } from "react"
 import { api } from "~/lib/trpc"
-import { WorkspaceContext } from "./index"
+import { type ThemeMode, WorkspaceContext } from "./index"
 
 const STORAGE_CID_KEY = "servix-active-cid"
+const STORAGE_THEME_KEY = "servix-theme"
 
 export function WorkspaceProvider({ children }: { children: ReactNode }) {
   const { data: instances = [], isLoading: isLoadingInstances, refetch: refetchInstances } = api.instance.list.useQuery(undefined, { retry: false })
@@ -17,7 +18,10 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     localStorage.setItem(STORAGE_CID_KEY, nextCid)
   }
 
-  const [theme, setTheme] = useState(() => localStorage.getItem("servix-theme") || "dark")
+  const [theme, setTheme] = useState<ThemeMode>(() => {
+    const saved = localStorage.getItem(STORAGE_THEME_KEY)
+    return saved === "light" || saved === "system" ? saved : "dark"
+  })
 
   useEffect(() => {
     const media = window.matchMedia("(prefers-color-scheme: dark)")
@@ -27,14 +31,10 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       document.documentElement.setAttribute("data-theme", resolved)
     }
     apply()
-    localStorage.setItem("servix-theme", theme)
+    localStorage.setItem(STORAGE_THEME_KEY, theme)
     media.addEventListener("change", apply)
     return () => media.removeEventListener("change", apply)
   }, [theme])
 
-  return (
-    <WorkspaceContext.Provider value={{ instances, loading: isLoadingInstances, refetchInstances, cid, setCid, active: activeInstance, theme, setTheme }}>
-      {children}
-    </WorkspaceContext.Provider>
-  )
+  return <WorkspaceContext.Provider value={{ instances, loading: isLoadingInstances, refetchInstances, cid, setCid, active: activeInstance, theme, setTheme }}>{children}</WorkspaceContext.Provider>
 }

@@ -11,8 +11,9 @@ const schema = z.object({
   // Application URLs
   CLIENT_URL: z.url(),
 
-  // Infrastructure (Filesystem Storage & Redis)
+  // Infrastructure (Filesystem Storage, Remote Apps Dir & Redis)
   DATA_DIR: z.string().min(1).default("./data"),
+  APPS_DIR: z.string().min(1).regex(/^\/[a-zA-Z0-9/_-]+$/).default("/srv/apps"),
   REDIS_URL: z.string().min(1),
 })
 

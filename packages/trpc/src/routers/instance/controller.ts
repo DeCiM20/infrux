@@ -1,11 +1,11 @@
 import { connections, StorageNotFoundError, sshKeys } from "@servix/storage"
 import { ssh } from "../../services/ssh.js"
 import type { Context } from "../../trpc.js"
-import type { AddServerInput, RemoveServerInput, TestConnectionInput } from "./schema.js"
+import type { AddServerInput, ConnectionStatusInput, DisconnectServerInput, RemoveServerInput, TestConnectionInput, UpdateServerInput } from "./schema.js"
 
 export const add = async ({ input }: { ctx: Context; input: AddServerInput }) => {
   const sshKey = await sshKeys.importKey({ name: `${input.name}-key`, privateKey: input.privateKey, publicKey: input.publicKey, knownHosts: input.knownHosts, passphraseRequired: input.passphraseRequired })
-  const connection = await connections.create({ name: input.name, host: input.host, port: input.port, username: input.username, sshKeyId: sshKey.id, passphraseRequired: input.passphraseRequired })
+  const connection = await connections.create({ name: input.name, host: input.host, port: input.port, username: input.username, region: input.region, sshKeyId: sshKey.id, passphraseRequired: input.passphraseRequired })
 
   if (!input.verifyConnection) return { connection, sshKey, verified: false }
 
@@ -25,10 +25,42 @@ export const list = async () => {
   return connections.list()
 }
 
+export const status = async ({ input }: { ctx: Context; input: ConnectionStatusInput }) => {
+  const conn = await connections.get(input.cid)
+  if (!conn) throw new StorageNotFoundError("Connection", input.cid)
+  return { connected: ssh.isConnected(input.cid) }
+}
+
+export const update = async ({ input }: { ctx: Context; input: UpdateServerInput }) => {
+  const existing = await connections.get(input.cid)
+  if (!existing) throw new StorageNotFoundError("Connection", input.cid)
+
+  const targetChanged = existing.host !== input.host || existing.port !== input.port || existing.username !== input.username
+  const updated = await connections.update(input.cid, { name: input.name, host: input.host, port: input.port, username: input.username, region: input.region })
+
+  if (targetChanged) ssh.disconnect(input.cid)
+
+  return updated
+}
+
 export const test = async ({ input }: { ctx: Context; input: TestConnectionInput }) => {
-  const res = await ssh.exec(input.cid, "uname -sr", { passphrase: input.passphrase })
+  const conn = await connections.get(input.cid)
+  if (!conn) throw new StorageNotFoundError("Connection", input.cid)
+
+  const hasOverrides = (input.host && input.host !== conn.host) || (input.port && input.port !== conn.port) || (input.username && input.username !== conn.username)
+  const startedAt = Date.now()
+  const res = hasOverrides ? await ssh.probe(input.cid, "uname -sr", { host: input.host, port: input.port, username: input.username, passphrase: input.passphrase }) : await ssh.exec(input.cid, "uname -sr", { passphrase: input.passphrase })
+
   if (res.exitCode !== 0) throw new Error(res.stderr || "SSH connection test failed")
-  return { ok: true, system: res.stdout.trim() }
+  return { ok: true, system: res.stdout.trim(), latencyMs: Date.now() - startedAt, connected: ssh.isConnected(input.cid) }
+}
+
+export const disconnect = async ({ input }: { ctx: Context; input: DisconnectServerInput }) => {
+  const conn = await connections.get(input.cid)
+  if (!conn) throw new StorageNotFoundError("Connection", input.cid)
+
+  ssh.disconnect(input.cid)
+  return { disconnected: true }
 }
 
 export const remove = async ({ input }: { ctx: Context; input: RemoveServerInput }) => {

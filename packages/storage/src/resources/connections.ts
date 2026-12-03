@@ -18,7 +18,7 @@ export class ConnectionsResource {
     if (exists) throw new StorageConflictError(`Connection "${id}" already exists`)
 
     const now = new Date().toISOString()
-    const connection = ConnectionSchema.parse({ id, name: input.name, host: input.host, port: input.port ?? 22, username: input.username, authMethod: "private_key", sshKeyId: assertSafeId(input.sshKeyId, "sshKeyId"), passphraseRequired: input.passphraseRequired ?? false, hostVerification: { strictHostKeyChecking: true }, createdAt: now, updatedAt: now })
+    const connection = ConnectionSchema.parse({ id, name: input.name, host: input.host, port: input.port ?? 22, username: input.username, region: input.region ?? "", authMethod: "private_key", sshKeyId: assertSafeId(input.sshKeyId, "sshKeyId"), passphraseRequired: input.passphraseRequired ?? false, hostVerification: { strictHostKeyChecking: true }, createdAt: now, updatedAt: now })
 
     await atomicWriteJson(filePath, connection)
     return connection
