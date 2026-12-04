@@ -16,9 +16,9 @@
   "packageManager": "pnpm@10.26.1",
   "dependencies": {
     "@dotenvx/dotenvx": "^1.51.2",
-    "@servix/redis": "workspace:*",
-    "@servix/storage": "workspace:*",
-    "@servix/trpc": "workspace:*",
+    "@infrux/redis": "workspace:*",
+    "@infrux/storage": "workspace:*",
+    "@infrux/trpc": "workspace:*",
     "@trpc/server": "^11.8.0",
     "body-parser": "^1.20.2",
     "cors": "^2.8.5",

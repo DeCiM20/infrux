@@ -1,4 +1,4 @@
-import { RedisManager } from "@servix/redis"
+import { RedisManager } from "@infrux/redis"
 import type { NextFunction, Request, Response } from "express"
 
 interface RateLimitOptions {

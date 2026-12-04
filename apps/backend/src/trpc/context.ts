@@ -1,4 +1,4 @@
-import type { AppServices, Context } from "@servix/trpc/api"
+import type { AppServices, Context } from "@infrux/trpc/api"
 import type { CreateExpressContextOptions } from "@trpc/server/adapters/express"
 
 type Query = Record<string, string | string[] | undefined>

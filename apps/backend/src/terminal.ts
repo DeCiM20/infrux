@@ -1,5 +1,5 @@
 import type { Server } from "node:http"
-import { ssh } from "@servix/trpc"
+import { ssh } from "@infrux/trpc"
 import { type WebSocket, WebSocketServer } from "ws"
 
 type SshStream = Awaited<ReturnType<typeof ssh.openShell>>

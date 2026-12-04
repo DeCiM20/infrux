@@ -1,4 +1,4 @@
-import { connections, deployments, StorageNotFoundError, sshKeys } from "@servix/storage"
+import { connections, deployments, StorageNotFoundError, sshKeys } from "@infrux/storage"
 import { ssh } from "../../services/ssh.js"
 import type { Context } from "../../trpc.js"
 import type { AddServerInput, ConnectionStatusInput, DisconnectServerInput, RemoveServerInput, TestConnectionInput, UpdateServerInput } from "./schema.js"

@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs"
 import path from "node:path"
-import { deleteEphemeralKey, getEphemeralJson, setEphemeralJson } from "@servix/redis"
+import { deleteEphemeralKey, getEphemeralJson, setEphemeralJson } from "@infrux/redis"
 import { ssh } from "../../services/ssh.js"
 import type { Context } from "../../trpc.js"
 import type { BulkContainerActionInput, ContainerActionInput, ContainerFilesInput, ContainerLogsInput, InspectContainerInput, ListContainersInput, ReadContainerFileInput, WriteContainerFileInput } from "./schema.js"

@@ -1,4 +1,4 @@
-import { RedisManager } from "@servix/redis"
-import type { AppServices as AppServicesType } from "@servix/trpc/api"
+import { RedisManager } from "@infrux/redis"
+import type { AppServices as AppServicesType } from "@infrux/trpc/api"
 
 export const AppServices: AppServicesType = { redis: RedisManager.client() }

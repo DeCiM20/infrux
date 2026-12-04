@@ -1,5 +1,5 @@
 {
-  "name": "@servix/trpc",
+  "name": "@infrux/trpc",
   "version": "1.0.0",
   "description": "",
   "main": "./dist/index.js",
@@ -28,8 +28,8 @@
   "packageManager": "pnpm@10.26.1",
   "dependencies": {
     "@dotenvx/dotenvx": "^1.51.2",
-    "@servix/storage": "workspace:*",
-    "@servix/redis": "workspace:*",
+    "@infrux/storage": "workspace:*",
+    "@infrux/redis": "workspace:*",
     "@trpc/server": "^11.8.0",
     "ssh2": "^1.16.0",
     "superjson": "^2.2.6",

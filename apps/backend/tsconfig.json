@@ -4,7 +4,7 @@
     "outDir": "./dist",
     "rootDir": "./src",
     "tsBuildInfoFile": "./node_modules/.tmp/tsconfig.tsbuildinfo",
-    "paths": { "@servix/storage": ["../../packages/storage/src"], "@servix/redis": ["../../packages/redis/src"], "@servix/trpc": ["../../packages/trpc/src"], "@servix/trpc/api": ["../../packages/trpc/src/index.ts"] }
+    "paths": { "@infrux/storage": ["../../packages/storage/src"], "@infrux/redis": ["../../packages/redis/src"], "@infrux/trpc": ["../../packages/trpc/src"], "@infrux/trpc/api": ["../../packages/trpc/src/index.ts"] }
   },
   "include": ["src"],
   "exclude": ["node_modules", "dist"],

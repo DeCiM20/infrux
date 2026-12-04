@@ -22,7 +22,7 @@ function uid(): string {
 function loadHistory(cid: string): string[] {
   if (!cid) return []
   try {
-    const raw = localStorage.getItem(`servix-cmd-history:${cid}`)
+    const raw = localStorage.getItem(`infrux-cmd-history:${cid}`)
     return raw ? (JSON.parse(raw) as string[]) : []
   } catch {
     return []
@@ -46,14 +46,14 @@ export default function TerminalPage() {
   function recordCommand(cmd: string) {
     setHistory(prev => {
       const next = [cmd, ...prev.filter(c => c !== cmd)].slice(0, MAX_HISTORY)
-      if (cid) localStorage.setItem(`servix-cmd-history:${cid}`, JSON.stringify(next))
+      if (cid) localStorage.setItem(`infrux-cmd-history:${cid}`, JSON.stringify(next))
       return next
     })
   }
 
   function clearHistory() {
     setHistory([])
-    if (cid) localStorage.removeItem(`servix-cmd-history:${cid}`)
+    if (cid) localStorage.removeItem(`infrux-cmd-history:${cid}`)
   }
 
   function addSession() {

@@ -1,3 +1,3 @@
-import type { RedisClient } from "@servix/redis"
+import type { RedisClient } from "@infrux/redis"
 
 export interface AppServices { redis: RedisClient }

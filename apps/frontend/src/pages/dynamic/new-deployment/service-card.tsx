@@ -94,7 +94,7 @@ export function ServiceCard({ service, index, canRemove, otherServices, availabl
               <Input className="font-mono text-xs" placeholder="backend" value={service.identifier} onChange={e => update("identifier", e.target.value)} />
             </Field>
             <Field label="Container name" hint="Optional; defaults to Compose's generated name if blank.">
-              <Input className="font-mono text-xs" placeholder="servix-backend" value={service.containerName} onChange={e => update("containerName", e.target.value)} />
+              <Input className="font-mono text-xs" placeholder="infrux-backend" value={service.containerName} onChange={e => update("containerName", e.target.value)} />
             </Field>
           </div>
 

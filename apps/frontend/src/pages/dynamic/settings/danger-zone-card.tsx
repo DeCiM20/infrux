@@ -64,7 +64,7 @@ export function DangerZoneCard({ connected, onStatusChange }: { connected: boole
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div className="space-y-0.5">
               <div className="text-sm font-medium text-foreground">Delete server</div>
-              <p className="text-xs text-muted-foreground">Permanently remove this server configuration from Servix. Your VPS and running containers will not be affected.</p>
+              <p className="text-xs text-muted-foreground">Permanently remove this server configuration from Infrux. Your VPS and running containers will not be affected.</p>
             </div>
             <Button type="button" variant="destructive" disabled={mutations.remove.isPending} onClick={() => setDeleteModalOpen(true)}>
               Delete server
@@ -73,7 +73,7 @@ export function DangerZoneCard({ connected, onStatusChange }: { connected: boole
         </CardContent>
       </Card>
 
-      <Modal open={deleteModalOpen} onOpenChange={setDeleteModalOpen} title={`Delete "${active.name}"?`} description={`This will remove ${active.username}@${active.host}:${active.port} from Servix.`}>
+      <Modal open={deleteModalOpen} onOpenChange={setDeleteModalOpen} title={`Delete "${active.name}"?`} description={`This will remove ${active.username}@${active.host}:${active.port} from Infrux.`}>
         <div className="grid gap-4">
           <Label className="flex items-center gap-2 text-xs">
             <Checkbox checked={deleteKey} onCheckedChange={v => setDeleteKey(Boolean(v))} />

@@ -1,5 +1,5 @@
 {
-	"name": "servix",
+	"name": "infrux",
 	"version": "1.0.0",
 	"description": "",
 	"main": "index.js",
@@ -7,10 +7,10 @@
 	"scripts": {
 		"prep": "pnpm install && pnpm build",
 
-		"storage:build": "pnpm --filter @servix/storage run build",
-		"redis:build": "pnpm --filter @servix/redis run build",
-		"redis:commander": "pnpm --filter @servix/redis run commander",
-		"trpc:build": "pnpm --filter @servix/trpc run build",
+		"storage:build": "pnpm --filter @infrux/storage run build",
+		"redis:build": "pnpm --filter @infrux/redis run build",
+		"redis:commander": "pnpm --filter @infrux/redis run commander",
+		"trpc:build": "pnpm --filter @infrux/trpc run build",
 		"backend:build": "pnpm --filter backend build",
 		"frontend:build": "pnpm --filter frontend build",
 		

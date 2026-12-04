@@ -1,5 +1,5 @@
 import { readFile } from "node:fs/promises"
-import { connections, StorageNotFoundError, sshKeys } from "@servix/storage"
+import { connections, StorageNotFoundError, sshKeys } from "@infrux/storage"
 import { Client, type ClientChannel } from "ssh2"
 
 export interface SshExecOptions {

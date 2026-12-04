@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs"
 import path from "node:path"
-import { connections } from "@servix/storage"
+import { connections } from "@infrux/storage"
 import { env } from "../../env.js"
 import { ssh } from "../../services/ssh.js"
 import type { Context } from "../../trpc.js"

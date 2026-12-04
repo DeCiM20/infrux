@@ -1,7 +1,7 @@
 services:
   redis:
     image: redis:7-alpine
-    container_name: servix-redis
+    container_name: infrux-redis
     restart: unless-stopped
     command: ["redis-server", "--appendonly", "yes"]
     volumes:
@@ -19,12 +19,12 @@ services:
         max-size: "10m"
         max-file: "3"
 
-  servix:
+  infrux:
     build:
       context: .
       dockerfile: Dockerfile
-    image: ${REGISTRY:-ghcr.io}/${IMAGE_NAMESPACE:-servix}/servix:${TAG:-latest}
-    container_name: servix
+    image: ${REGISTRY:-ghcr.io}/${IMAGE_NAMESPACE:-infrux}/infrux:${TAG:-latest}
+    container_name: infrux
     restart: unless-stopped
     ports:
       - "${SERVIX_PORT:-7420}:7420"

@@ -1,6 +1,6 @@
 import { RedisManager } from "./index.js"
 
-const ROOT_PREFIX = "servix"
+const ROOT_PREFIX = "infrux"
 
 export type RedisNamespace = "metrics" | "docker" | "ssh" | "deploy" | "registry" | "lock"
 

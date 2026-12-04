@@ -2,8 +2,8 @@ import { type ReactNode, useEffect, useState } from "react"
 import { api } from "~/lib/trpc"
 import { type ThemeMode, WorkspaceContext } from "./index"
 
-const STORAGE_CID_KEY = "servix-active-cid"
-const STORAGE_THEME_KEY = "servix-theme"
+const STORAGE_CID_KEY = "infrux-active-cid"
+const STORAGE_THEME_KEY = "infrux-theme"
 
 export function WorkspaceProvider({ children }: { children: ReactNode }) {
   const { data: instances = [], isLoading: isLoadingInstances, refetch: refetchInstances } = api.instance.list.useQuery(undefined, { retry: false })

@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs"
 import path from "node:path"
-import { getEphemeralJson, setEphemeralJson } from "@servix/redis"
+import { getEphemeralJson, setEphemeralJson } from "@infrux/redis"
 import { ssh } from "../../services/ssh.js"
 import type { Context } from "../../trpc.js"
 import type { MetricInput } from "./schema.js"

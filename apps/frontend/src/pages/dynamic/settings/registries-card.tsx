@@ -108,7 +108,7 @@ export function ContainerRegistriesCard() {
     }
   }
 
-  const tokenHint = provider === "ghcr" ? "GitHub Personal Access Token with read:packages scope. Used once for docker login and never stored on Servix." : provider === "dockerhub" ? "Docker Hub Access Token with Read-only scope. Used once for docker login and never stored on Servix." : "Registry access token. Used once for docker login on the server and never stored on Servix."
+  const tokenHint = provider === "ghcr" ? "GitHub Personal Access Token with read:packages scope. Used once for docker login and never stored on Infrux." : provider === "dockerhub" ? "Docker Hub Access Token with Read-only scope. Used once for docker login and never stored on Infrux." : "Registry access token. Used once for docker login on the server and never stored on Infrux."
 
   return (
     <>

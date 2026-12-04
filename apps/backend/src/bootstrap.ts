@@ -23,9 +23,9 @@
  * • Runtime-validated - runs Zod.safeParse on the injected config slice, so schema drift is caught at startup, not silently at the first property access deep in request handling.
  */
 
-import { Env as RedisEnv } from "@servix/redis"
-import { Env as StorageEnv } from "@servix/storage"
-import { Env as TrpcEnv } from "@servix/trpc/api"
+import { Env as RedisEnv } from "@infrux/redis"
+import { Env as StorageEnv } from "@infrux/storage"
+import { Env as TrpcEnv } from "@infrux/trpc/api"
 import { env } from "./env.js"
 
 // `env` is already validated by ServerEnv.load() (Zod schema, process.exit on failure).

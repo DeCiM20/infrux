@@ -80,7 +80,7 @@ export function ServerConnectionCard({ connected, onStatusChange }: { connected:
       <Card>
         <CardHeader className="border-b">
           <CardTitle className="text-base">Server connection</CardTitle>
-          <CardDescription>How Servix connects to this server.</CardDescription>
+          <CardDescription>How Infrux connects to this server.</CardDescription>
           <CardAction>
             <span className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-medium ${connected ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-400" : "border-border bg-muted/50 text-muted-foreground"}`}>
               <span className={`size-1.5 rounded-full ${connected ? "bg-emerald-400" : "bg-muted-foreground"}`} />

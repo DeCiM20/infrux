@@ -1,6 +1,6 @@
 import path from "node:path"
-import { deleteEphemeralKey, getEphemeralJson, setEphemeralJson } from "@servix/redis"
-import { connections, type DeploymentServiceSummary, deployments, StorageNotFoundError } from "@servix/storage"
+import { deleteEphemeralKey, getEphemeralJson, setEphemeralJson } from "@infrux/redis"
+import { connections, type DeploymentServiceSummary, deployments, StorageNotFoundError } from "@infrux/storage"
 import { env } from "../../env.js"
 import { ssh } from "../../services/ssh.js"
 import type { Context } from "../../trpc.js"

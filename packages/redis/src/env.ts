@@ -31,7 +31,7 @@ class Env {
   }
 
   static get(): EnvType {
-    if (!Env.instance) throw new Error("[db] Configuration not initialized. Call DbEnv.initialize() before importing @servix/db clients.")
+    if (!Env.instance) throw new Error("[db] Configuration not initialized. Call DbEnv.initialize() before importing @infrux/db clients.")
     return Env.instance
   }
 }
