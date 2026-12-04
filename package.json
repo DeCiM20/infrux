@@ -13,10 +13,13 @@
 		"trpc:build": "pnpm --filter @infrux/trpc run build",
 		"backend:build": "pnpm --filter backend build",
 		"frontend:build": "pnpm --filter frontend build",
+		"site:build": "pnpm --filter site build",
 		
 		"backend:dev": "pnpm --filter backend dev",
 		"frontend:dev": "pnpm --filter frontend dev",
+		"site:dev": "pnpm --filter site dev",
 		"backend:start": "pnpm --filter backend start",
+		"site:preview": "pnpm --filter site preview",
 
 		"dev": "turbo run dev",
 		"build": "turbo run build",

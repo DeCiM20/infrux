@@ -30,19 +30,21 @@ Infrux is a self-hosted, local-first Docker & VPS control plane. It connects to 
 
 ## Architecture
 
-Infrux is a `pnpm` + Turborepo monorepo designed to run locally as a **single Node.js container** alongside Redis:
+Infrux is a `pnpm` + Turborepo monorepo designed to run locally as a **single container** (Node.js + embedded Redis):
 
 ```text
 infrux/
 ├── apps/
 │   ├── backend/          # Express 5 + tRPC API + /ws/terminal WebSocket PTY server + SPA static host
-│   └── frontend/         # React 19 + Vite + Tailwind CSS + shadcn/ui + tRPC + xterm.js
+│   ├── frontend/         # React 19 + Vite + Tailwind CSS + shadcn/ui + tRPC + xterm.js
+│   └── site/             # Static landing site (React Router 7 + Tailwind CSS)
 ├── packages/
 │   ├── storage/          # Atomic JSON/file persistence under DATA_DIR
 │   ├── redis/            # Redis client, ephemeral caching, and API rate limiting
 │   └── trpc/             # tRPC routers, Zod schemas, SSH service, and remote shell scripts
-├── Dockerfile            # Unified multi-stage production build (frontend + backend)
-├── compose.yaml          # Local production stack (infrux + redis)
+├── Dockerfile            # Unified multi-stage production build (frontend + backend + Redis)
+├── docker-entrypoint.sh  # Starts embedded Redis and boots the server
+├── compose.yaml          # Local Docker Compose service
 └── .env.example          # Environment variable template
 ```
 
@@ -83,23 +85,23 @@ Remote execution is handled by `SshService` (`packages/trpc/src/services/ssh.ts`
 
 ## Running Locally with Docker (Recommended)
 
-### Quick Start
+### Quick Start (Single Container)
+Pull and run the pre-built image (includes embedded Redis):
+```sh
+docker run -d --name infrux -p 7420:7420 -v infrux_data:/app/data ghcr.io/decim20/infrux:latest
+```
+Then open **`http://localhost:7420`** in your browser.
+
+### Building Locally with Docker Compose
 1. *(Optional)* Copy `.env.example` to `.env` if you want to customize the port or registry settings:
    ```sh
    cp .env.example .env
    ```
-2. Build and start Infrux + Redis:
+2. Build and start Infrux:
    ```sh
    docker compose up -d --build
    ```
 3. Open **`http://localhost:7420`** in your browser.
-
-### Pulling a Pre-built Image
-If pulling from GHCR or Docker Hub:
-```sh
-docker compose pull
-docker compose up -d
-```
 
 ### Building & Pushing to a Registry
 Set `REGISTRY`, `IMAGE_NAMESPACE`, and `TAG` in `.env`, authenticate, and push:
@@ -149,7 +151,7 @@ docker compose push
 | `CLIENT_URL` | `http://localhost:7420` | Allowed CORS origin(s) for the frontend |
 | `DATA_DIR` | `./data` (`/app/data` in Docker) | Local directory for connections, SSH keys, and deployment history |
 | `APPS_DIR` | `/srv/apps` | Default remote VPS directory for Compose projects when not set per server |
-| `REDIS_URL` | - *(required)* | Redis connection string (e.g. `redis://redis:6379`) |
+| `REDIS_URL` | `redis://127.0.0.1:6379` *(in Docker)* | Redis connection string (bundled in Docker; required for local dev without Docker) |
 | `REGISTRY` | `ghcr.io` | Container registry host for `compose.yaml` image tagging |
-| `IMAGE_NAMESPACE` | `infrux` | Registry username/org namespace |
+| `IMAGE_NAMESPACE` | `decim20` | Registry username/org namespace |
 | `TAG` | `latest` | Docker image tag |

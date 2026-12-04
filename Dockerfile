@@ -32,13 +32,18 @@ RUN cp -r /app/apps/frontend/dist /app/out/public
 FROM node:22-alpine AS runtime
 WORKDIR /app
 
+RUN apk add --no-cache redis
+
 ENV NODE_ENV=production
 ENV PORT=7420
 ENV DATA_DIR=/app/data
 ENV STATIC_DIR=/app/public
+ENV REDIS_URL=redis://127.0.0.1:6379
 
 COPY --from=build --chown=node:node /app/out ./
-RUN mkdir -p /app/data && chown -R node:node /app/data
+COPY --chown=node:node docker-entrypoint.sh /app/docker-entrypoint.sh
+RUN sed -i 's/\r$//' /app/docker-entrypoint.sh && chmod +x /app/docker-entrypoint.sh \
+  && mkdir -p /app/data/redis && chown -R node:node /app/data
 
 USER node
 EXPOSE 7420
@@ -46,4 +51,5 @@ EXPOSE 7420
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
   CMD node -e "fetch('http://127.0.0.1:'+(process.env.PORT||7420)+'/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
 
+ENTRYPOINT ["/app/docker-entrypoint.sh"]
 CMD ["node", "dist/index.js"]
