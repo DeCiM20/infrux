@@ -33,7 +33,7 @@ interface DockerConfigJson {
 function execScriptCommand(src: string, args: string[] = []): string {
   const quotedArgs = args.map(a => `"${a}"`).join(" ")
   const argClause = quotedArgs ? ` -- ${quotedArgs}` : ""
-  return `sh -s${argClause} <<'SERVIX_EOF'\n${src}\nSERVIX_EOF`
+  return `sh -s${argClause} <<'INFRUX_EOF'\n${src}\nINFRUX_EOF`
 }
 
 function normalizeRegistryUrl(provider: RegistryProvider, registryUrl: string): string {

@@ -17,7 +17,7 @@ export interface SetupStatus { dockerInstalled: boolean; dockerVersion: string; 
 function execScriptCommand(script: string, args: (string | number)[] = []): string {
   const quotedArgs = args.map(a => `"${String(a)}"`).join(" ")
   const argClause = quotedArgs ? ` -- ${quotedArgs}` : ""
-  return `sh -s${argClause} <<'SERVIX_EOF'\n${script}\nSERVIX_EOF`
+  return `sh -s${argClause} <<'INFRUX_EOF'\n${script}\nINFRUX_EOF`
 }
 
 async function resolveAppsDir(cid: string, override?: string): Promise<string> {

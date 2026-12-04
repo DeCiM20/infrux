@@ -26,9 +26,9 @@ class ServerEnv {
   private resolve() {
     // In production, we typically expect environment variables to be injected by the orchestrator (Docker/K8s)
     // On live servers (production & staging), env vars are injected by the orchestrator (Docker/K8s)
-    if ((process.env.NODE_ENV === "production" || process.env.NODE_ENV === "staging") && !process.env.SERVIX_SERVER_ENV_FILE) return null
+    if ((process.env.NODE_ENV === "production" || process.env.NODE_ENV === "staging") && !process.env.INFRUX_SERVER_ENV_FILE) return null
 
-    const configured = process.env.SERVIX_SERVER_ENV_FILE
+    const configured = process.env.INFRUX_SERVER_ENV_FILE
     const cwd = process.cwd()
 
     const candidates = [configured, path.resolve(cwd, ".env.local"), path.resolve(cwd, ".env"), path.resolve(cwd, "apps/backend/.env.local"), path.resolve(cwd, "apps/backend/.env")].filter((v): v is string => !!v)

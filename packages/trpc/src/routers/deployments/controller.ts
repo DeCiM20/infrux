@@ -51,7 +51,7 @@ async function executeRecordedDeploy(params: { cid: string; projectName: string;
 
   const startedAt = Date.now()
   try {
-    const res = await ssh.exec(params.cid, `sh -s <<'SERVIX_EOF'\n${params.script}\nSERVIX_EOF`, { passphrase: params.passphrase, timeoutMs: 300_000 })
+    const res = await ssh.exec(params.cid, `sh -s <<'INFRUX_EOF'\n${params.script}\nINFRUX_EOF`, { passphrase: params.passphrase, timeoutMs: 300_000 })
     const output = truncateOutput([res.stdout, res.stderr].filter(Boolean).join("\n").trim())
     if (res.exitCode !== 0) throw new Error(output || `Failed to deploy "${params.projectName}"`)
 

@@ -5,7 +5,7 @@ services:
     restart: unless-stopped
     command: ["redis-server", "--appendonly", "yes"]
     volumes:
-      - servix_redis:/data
+      - infrux_redis:/data
     networks:
       - internal
     healthcheck:
@@ -27,7 +27,7 @@ services:
     container_name: infrux
     restart: unless-stopped
     ports:
-      - "${SERVIX_PORT:-7420}:7420"
+      - "${INFRUX_PORT:-7420}:7420"
     environment:
       NODE_ENV: production
       PORT: 7420
@@ -37,7 +37,7 @@ services:
       APPS_DIR: ${APPS_DIR:-/srv/apps}
       REDIS_URL: redis://redis:6379
     volumes:
-      - servix_data:/app/data
+      - infrux_data:/app/data
     depends_on:
       redis:
         condition: service_healthy
@@ -56,8 +56,8 @@ services:
         max-file: "3"
 
 volumes:
-  servix_data:
-  servix_redis:
+  infrux_data:
+  infrux_redis:
 
 networks:
   internal:

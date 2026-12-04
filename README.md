@@ -52,7 +52,7 @@ In production (`Dockerfile`), Express serves the built Vite frontend from `/app/
 
 ## How Data Is Stored
 
-Infrux uses **no external SQL database**. All persistent state lives on the filesystem under `DATA_DIR` (`./data` in local dev, `/app/data` in the `servix_data` Docker volume), written atomically with strict path-traversal guards:
+Infrux uses **no external SQL database**. All persistent state lives on the filesystem under `DATA_DIR` (`./data` in local dev, `/app/data` in the `infrux_data` Docker volume), written atomically with strict path-traversal guards:
 
 | Path | Contents | Notes |
 | --- | --- | --- |
@@ -145,7 +145,7 @@ docker compose push
 | Variable | Default | Description |
 | --- | --- | --- |
 | `PORT` | `7420` | Port the backend HTTP/WebSocket server listens on |
-| `SERVIX_PORT` | `7420` | Host port mapped in `compose.yaml` |
+| `INFRUX_PORT` | `7420` | Host port mapped in `compose.yaml` |
 | `CLIENT_URL` | `http://localhost:7420` | Allowed CORS origin(s) for the frontend |
 | `DATA_DIR` | `./data` (`/app/data` in Docker) | Local directory for connections, SSH keys, and deployment history |
 | `APPS_DIR` | `/srv/apps` | Default remote VPS directory for Compose projects when not set per server |

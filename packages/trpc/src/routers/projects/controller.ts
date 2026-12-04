@@ -51,7 +51,7 @@ export const list = async ({ input }: { ctx: Context; input: ListProjectsInput }
   }
 
   const appsDir = await resolveAppsDir(input.cid)
-  const res = await ssh.exec(input.cid, `sh -s -- "${appsDir}" <<'SERVIX_EOF'\n${LIST_SCRIPT}\nSERVIX_EOF`)
+  const res = await ssh.exec(input.cid, `sh -s -- "${appsDir}" <<'INFRUX_EOF'\n${LIST_SCRIPT}\nINFRUX_EOF`)
   if (res.exitCode !== 0 && !res.stdout) throw new Error(res.stderr || "Failed to list projects")
 
   const lines = res.stdout.split(/\r?\n/)

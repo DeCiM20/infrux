@@ -17,7 +17,7 @@ export function AppSidebar() {
     <Sidebar collapsible="icon">
       <SidebarHeader className="gap-6 px-4">
         <div className="flex items-center h-12">
-          <span className="group-data-[collapsible=icon]:hidden text-2xl font-bold tracking-widest">SERVIX</span>
+          <span className="group-data-[collapsible=icon]:hidden text-2xl font-bold tracking-widest">INFRUX</span>
           <span className="hidden group-data-[collapsible=icon]:block text-lg font-bold place-self-center">I</span>
         </div>
 

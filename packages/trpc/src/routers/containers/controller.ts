@@ -64,7 +64,7 @@ export const list = async ({ input }: { ctx: Context; input: ListContainersInput
     if (cached) return cached
   }
 
-  const res = await ssh.exec(input.cid, `sh -s <<'SERVIX_EOF'\n${LIST_SCRIPT}\nSERVIX_EOF`)
+  const res = await ssh.exec(input.cid, `sh -s <<'INFRUX_EOF'\n${LIST_SCRIPT}\nINFRUX_EOF`)
   if (res.exitCode !== 0 && !res.stdout) throw new Error(res.stderr || "Failed to list Docker containers")
 
   const lines = res.stdout.split(/\r?\n/)
