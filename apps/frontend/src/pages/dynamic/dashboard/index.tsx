@@ -1,6 +1,7 @@
 import { ArrowDownUp, Cpu, HardDrive, MemoryStick, RefreshCw, Rocket, Server, ShieldCheck } from "lucide-react"
 import { useNavigate } from "react-router-dom"
 import { CopyButton } from "~/components/extra/copy-button"
+import { ErrorState } from "~/components/extra/error-state"
 import { PageHeading } from "~/components/extra/page-heading"
 import { Badge } from "~/components/extra/status-badge"
 import { Tooltip } from "~/components/extra/tooltip"
@@ -49,7 +50,7 @@ export default function Overview() {
             Retry
           </Button>
         </PageHeading>
-        <div className="rounded-lg border border-destructive/40 bg-destructive/10 px-4 py-3 text-xs text-destructive">Failed to fetch metrics: {error?.message ?? "SSH connection error"}</div>
+        <ErrorState title="Failed to fetch metrics" message={error?.message} onRetry={handleForceRefresh} retrying={isFetching} />
       </>
     )
   }

@@ -1,6 +1,6 @@
 # Servix
 
-Servix is a self-hosted, local-first Docker & VPS control plane. It connects to your remote Linux servers over SSH—without requiring any agent installed on the target server—and gives you a unified web UI to bootstrap servers, deploy Docker Compose stacks with Traefik HTTPS, manage containers/images/files, and open browser-based SSH terminals.
+Servix is a self-hosted, local-first Docker & VPS control plane. It connects to your remote Linux servers over SSH-without requiring any agent installed on the target server-and gives you a unified web UI to bootstrap servers, deploy Docker Compose stacks with Traefik HTTPS, manage containers/images/files, and open browser-based SSH terminals.
 
 ---
 

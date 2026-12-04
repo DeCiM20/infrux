@@ -1,66 +1,45 @@
-import { AlertTriangle, Home, RefreshCw } from 'lucide-react'
-import { Link, useNavigate } from 'react-router-dom'
-import { Button } from '~/components/ui/button'
+import { AlertTriangle, Home, RefreshCw } from "lucide-react"
+import { Link, useNavigate } from "react-router-dom"
+import { Button } from "~/components/ui/button"
+import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "~/components/ui/card"
 
-const ReactErrorComponent = ({ type, err }: { type: 'caught' | 'uncaught'; err?: Error }) => {
-	const navigate = useNavigate()
-	if (type === 'caught' && err) {
-		const [message, error] = err.message.split('//')
+export default function ReactErrorComponent({ type, err }: { type: "caught" | "uncaught"; err?: Error }) {
+  const navigate = useNavigate()
 
-		return (
-			<div className="h-screen flex justify-center items-center container mx-auto px-4 md:px-8 lg:px-12 xl:px-16">
-				<div className="flex flex-col items-center justify-center -mt-28 md:-mt-40">
-					<div className="text-center max-w-2xl">
-						<div className="mb-2">
-							<AlertTriangle className="size-28 lg:size-40 text-red-500 mx-auto mb-4" />
-							<h1 className="text-2xl lg:text-5xl font-bold mb-2 opacity-90">{message}</h1>
-							<div className="text-gray-400 text-xs md:text-sm mb-4">{error}</div>
-						</div>
+  const [caughtTitle, caughtDetail] = type === "caught" && err ? err.message.split("//") : ["", ""]
+  const title = caughtTitle?.trim() || "Something went wrong"
+  const description = caughtDetail?.trim() || "An unexpected error occurred while rendering this view."
 
-						<div className="flex flex-col sm:flex-row gap-4 justify-center">
-							<Button onClick={() => navigate(0)}>
-								<RefreshCw className="w-4 h-4 mr-2" />
-								Try Again
-							</Button>
-							<Link to="/">
-								<Button variant="outline">
-									<Home className="w-4 h-4 mr-2" />
-									Go Home
-								</Button>
-							</Link>
-						</div>
-					</div>
-				</div>
-			</div>
-		)
-	} else {
-		return (
-			<div className="h-screen flex justify-center items-center container mx-auto px-4 md:px-8 lg:px-12 xl:px-16">
-				<div className="flex flex-col items-center justify-center -mt-28 md:-mt-40">
-					<div className="text-center max-w-2xl">
-						<div className="mb-2">
-							<AlertTriangle className="size-28 lg:size-40 text-red-500 mx-auto mb-4" />
-							<h1 className="text-2xl lg:text-5xl font-bold mb-2 opacity-90">SOMETHING WENT WRONG</h1>
-							<div className="text-gray-400 text-xs md:text-sm mb-4">We've encountered a critical error with the application.</div>
-						</div>
+  return (
+    <div className="flex min-h-screen w-full items-center justify-center bg-background p-6">
+      <Card className="w-full max-w-md">
+        <CardHeader className="items-center text-center">
+          <div className="mb-2 flex size-11 items-center justify-center rounded-xl border border-destructive/30 bg-destructive/10 text-destructive">
+            <AlertTriangle className="size-5" />
+          </div>
+          <CardTitle className="text-base">{title}</CardTitle>
+          <CardDescription>{description}</CardDescription>
+        </CardHeader>
 
-						<div className="flex flex-col sm:flex-row gap-4 justify-center">
-							<Button onClick={() => navigate(0)}>
-								<RefreshCw className="w-4 h-4 mr-2" />
-								Try Again
-							</Button>
-							<Link to="/">
-								<Button variant="outline">
-									<Home className="w-4 h-4 mr-2" />
-									Go Home
-								</Button>
-							</Link>
-						</div>
-					</div>
-				</div>
-			</div>
-		)
-	}
+        {type === "uncaught" && err?.message && (
+          <CardContent>
+            <pre className="max-h-32 overflow-auto rounded-md border bg-muted/40 p-3 font-mono text-[11px] text-muted-foreground">{err.message}</pre>
+          </CardContent>
+        )}
+
+        <CardFooter className="justify-center gap-2">
+          <Button type="button" onClick={() => navigate(0)}>
+            <RefreshCw className="size-4" />
+            Try again
+          </Button>
+          <Button type="button" variant="outline" asChild>
+            <Link to="/">
+              <Home className="size-4" />
+              Overview
+            </Link>
+          </Button>
+        </CardFooter>
+      </Card>
+    </div>
+  )
 }
-
-export default ReactErrorComponent

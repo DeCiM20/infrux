@@ -4,6 +4,7 @@ import { useNavigate } from "react-router-dom"
 import { toast } from "sonner"
 import { CopyButton } from "~/components/extra/copy-button"
 import { Empty } from "~/components/extra/empty-state"
+import { ErrorState } from "~/components/extra/error-state"
 import { Modal } from "~/components/extra/modal"
 import { PageHeading } from "~/components/extra/page-heading"
 import { Panel } from "~/components/extra/panel"
@@ -16,6 +17,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "~
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "~/components/ui/tabs"
 import { useWorkspace } from "~/context/workspace"
 import { api } from "~/lib/trpc"
+import { DeploymentsLoader } from "./loader"
 
 function formatDuration(ms: number | null): string {
   if (ms === null) return "-"
@@ -72,6 +74,26 @@ export default function Deployments() {
     }
   }
 
+  if (isLoading) return <DeploymentsLoader />
+
+  if (isError) {
+    return (
+      <>
+        <PageHeading title="Deployments" description="Trigger and track Compose deployments on this server.">
+          <Button variant="secondary" disabled={isFetching} onClick={() => refetch()}>
+            <RefreshCw size={14} className={isFetching ? "animate-spin" : ""} />
+            Retry
+          </Button>
+          <Button variant="default" onClick={() => navigate("/deployments/new")}>
+            <Rocket size={15} />
+            New deployment
+          </Button>
+        </PageHeading>
+        <ErrorState title="Failed to load deployments" message={error?.message} onRetry={() => refetch()} retrying={isFetching} />
+      </>
+    )
+  }
+
   return (
     <>
       <PageHeading title="Deployments" description="Trigger and track Compose deployments on this server.">
@@ -91,14 +113,7 @@ export default function Deployments() {
           <Select value={filter} onChange={setFilter} options={["All statuses", "Success", "In progress", "Failed"]} className="w-40" />
         </div>
 
-        {isError ? (
-          <div className="rounded-lg border border-destructive/40 bg-destructive/10 px-4 py-3 text-xs text-destructive">Failed to load deployments: {error?.message ?? "Unknown error"}</div>
-        ) : isLoading ? (
-          <div className="flex items-center justify-center gap-2 py-12 text-xs text-muted-foreground">
-            <Spinner size={16} />
-            Loading deployments...
-          </div>
-        ) : visible.length === 0 ? (
+        {visible.length === 0 ? (
           <Empty
             icon={<History size={18} />}
             title="No deployments yet"

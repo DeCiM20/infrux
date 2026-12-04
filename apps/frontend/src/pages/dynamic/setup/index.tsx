@@ -3,6 +3,7 @@ import { useState } from "react"
 import { toast } from "sonner"
 import { Field } from "~/components/extra/field"
 import { CheckLine } from "~/components/extra/icons"
+import { ErrorState } from "~/components/extra/error-state"
 import { PageHeading } from "~/components/extra/page-heading"
 import { Panel } from "~/components/extra/panel"
 import { Spinner } from "~/components/extra/spinner"
@@ -59,7 +60,7 @@ export default function SetupPage() {
             Retry
           </Button>
         </PageHeading>
-        <div className="rounded-lg border border-destructive/40 bg-destructive/10 px-4 py-3 text-xs text-destructive">Failed to fetch server setup status: {error?.message ?? "SSH connection error"}</div>
+        <ErrorState title="Failed to fetch server setup status" message={error?.message} onRetry={() => refetch()} retrying={isFetching} />
       </>
     )
   }

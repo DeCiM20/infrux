@@ -3,6 +3,7 @@ import { useState } from "react"
 import { toast } from "sonner"
 import { Menu } from "~/components/extra/action-menu"
 import { Empty } from "~/components/extra/empty-state"
+import { ErrorState } from "~/components/extra/error-state"
 import { ContainerIcon } from "~/components/extra/icons"
 import { PageHeading } from "~/components/extra/page-heading"
 import { Panel } from "~/components/extra/panel"
@@ -48,7 +49,7 @@ export default function Projects() {
             Retry
           </Button>
         </PageHeading>
-        <div className="rounded-lg border border-destructive/40 bg-destructive/10 px-4 py-3 text-xs text-destructive">Failed to fetch projects: {error?.message ?? "SSH connection error"}</div>
+        <ErrorState title="Failed to fetch projects" message={error?.message} onRetry={() => refreshList(true)} retrying={isFetching} />
       </>
     )
   }

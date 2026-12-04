@@ -4,6 +4,7 @@ import { toast } from "sonner"
 import { Menu } from "~/components/extra/action-menu"
 import { CopyButton } from "~/components/extra/copy-button"
 import { Empty } from "~/components/extra/empty-state"
+import { ErrorState } from "~/components/extra/error-state"
 import { Field } from "~/components/extra/field"
 import { Modal } from "~/components/extra/modal"
 import { PageHeading } from "~/components/extra/page-heading"
@@ -53,7 +54,7 @@ export default function Images() {
             Retry
           </Button>
         </PageHeading>
-        <div className="rounded-lg border border-destructive/40 bg-destructive/10 px-4 py-3 text-xs text-destructive">Failed to fetch images: {error?.message ?? "SSH connection error"}</div>
+        <ErrorState title="Failed to fetch images" message={error?.message} onRetry={() => refreshList(true)} retrying={isFetching} />
       </>
     )
   }
