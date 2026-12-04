@@ -1,6 +1,6 @@
-# Servix
+# Infrux
 
-Servix is a self-hosted, local-first Docker & VPS control plane. It connects to your remote Linux servers over SSH-without requiring any agent installed on the target server-and gives you a unified web UI to bootstrap servers, deploy Docker Compose stacks with Traefik HTTPS, manage containers/images/files, and open browser-based SSH terminals.
+Infrux is a self-hosted, local-first Docker & VPS control plane. It connects to your remote Linux servers over SSH-without requiring any agent installed on the target server-and gives you a unified web UI to bootstrap servers, deploy Docker Compose stacks with Traefik HTTPS, manage containers/images/files, and open browser-based SSH terminals.
 
 ---
 
@@ -24,16 +24,16 @@ Servix is a self-hosted, local-first Docker & VPS control plane. It connects to 
   - **Container File Browser:** Browse directories and view/edit text files inside running containers.
   - **Images:** List, pull, remove, and prune dangling images.
 - **Browser SSH Terminal (`/terminal`):** Full `@xterm/xterm` PTY terminal over WebSockets supporting up to **5 concurrent sessions** per server and persistent per-server command history.
-- **Stateless Container Registries:** Authenticate Docker on your VPS with GitHub Container Registry (`ghcr.io`), Docker Hub (`docker.io`), or custom registries using `docker login --password-stdin` (tokens are never stored on Servix).
+- **Stateless Container Registries:** Authenticate Docker on your VPS with GitHub Container Registry (`ghcr.io`), Docker Hub (`docker.io`), or custom registries using `docker login --password-stdin` (tokens are never stored on Infrux).
 
 ---
 
 ## Architecture
 
-Servix is a `pnpm` + Turborepo monorepo designed to run locally as a **single Node.js container** alongside Redis:
+Infrux is a `pnpm` + Turborepo monorepo designed to run locally as a **single Node.js container** alongside Redis:
 
 ```text
-servix/
+infrux/
 ├── apps/
 │   ├── backend/          # Express 5 + tRPC API + /ws/terminal WebSocket PTY server + SPA static host
 │   └── frontend/         # React 19 + Vite + Tailwind CSS + shadcn/ui + tRPC + xterm.js
@@ -42,7 +42,7 @@ servix/
 │   ├── redis/            # Redis client, ephemeral caching, and API rate limiting
 │   └── trpc/             # tRPC routers, Zod schemas, SSH service, and remote shell scripts
 ├── Dockerfile            # Unified multi-stage production build (frontend + backend)
-├── compose.yaml          # Local production stack (servix + redis)
+├── compose.yaml          # Local production stack (infrux + redis)
 └── .env.example          # Environment variable template
 ```
 
@@ -52,7 +52,7 @@ In production (`Dockerfile`), Express serves the built Vite frontend from `/app/
 
 ## How Data Is Stored
 
-Servix uses **no external SQL database**. All persistent state lives on the filesystem under `DATA_DIR` (`./data` in local dev, `/app/data` in the `servix_data` Docker volume), written atomically with strict path-traversal guards:
+Infrux uses **no external SQL database**. All persistent state lives on the filesystem under `DATA_DIR` (`./data` in local dev, `/app/data` in the `servix_data` Docker volume), written atomically with strict path-traversal guards:
 
 | Path | Contents | Notes |
 | --- | --- | --- |
@@ -88,7 +88,7 @@ Remote execution is handled by `SshService` (`packages/trpc/src/services/ssh.ts`
    ```sh
    cp .env.example .env
    ```
-2. Build and start Servix + Redis:
+2. Build and start Infrux + Redis:
    ```sh
    docker compose up -d --build
    ```
@@ -151,5 +151,5 @@ docker compose push
 | `APPS_DIR` | `/srv/apps` | Default remote VPS directory for Compose projects when not set per server |
 | `REDIS_URL` | - *(required)* | Redis connection string (e.g. `redis://redis:6379`) |
 | `REGISTRY` | `ghcr.io` | Container registry host for `compose.yaml` image tagging |
-| `IMAGE_NAMESPACE` | `servix` | Registry username/org namespace |
+| `IMAGE_NAMESPACE` | `infrux` | Registry username/org namespace |
 | `TAG` | `latest` | Docker image tag |
