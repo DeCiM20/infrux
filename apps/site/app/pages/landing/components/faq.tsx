@@ -1,6 +1,6 @@
-import { Plus } from 'lucide-react'
 import Container from '~/components/custom/container'
 import SectionHeading from '~/components/custom/section-heading'
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '~/components/ui/accordion'
 
 const faqs = [
   {
@@ -43,17 +43,14 @@ export default function Faq() {
       <Container className="grid grid-cols-1 gap-10 min-[900px]:grid-cols-[0.8fr_1.2fr] min-[900px]:gap-16">
         <SectionHeading eyebrow="GOOD QUESTIONS" title="A little more" mutedTitle="under the hood." description="The things you might be wondering." />
 
-        <div className="flex flex-col">
+        <Accordion type="single" collapsible className="flex flex-col">
           {faqs.map(({ q, a }) => (
-            <details key={q} className="group border-b border-[#1f251f]">
-              <summary className="flex cursor-pointer list-none items-center justify-between gap-4 py-5 text-[0.95rem] font-medium [&::-webkit-details-marker]:hidden">
-                {q}
-                <Plus size={17} className="group-open:text-primary shrink-0 text-[#939f8e] transition-transform duration-150 group-open:rotate-45" />
-              </summary>
-              <p className="pb-5 text-[0.88rem] leading-[1.65] text-[#939f8e]">{a}</p>
-            </details>
+            <AccordionItem key={q} value={q}>
+              <AccordionTrigger>{q}</AccordionTrigger>
+              <AccordionContent>{a}</AccordionContent>
+            </AccordionItem>
           ))}
-        </div>
+        </Accordion>
       </Container>
     </section>
   )

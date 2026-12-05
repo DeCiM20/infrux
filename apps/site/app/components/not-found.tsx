@@ -1,4 +1,4 @@
-import { Link } from 'react-router'
+import Button from './ui/button'
 
 export default function NotFoundPage() {
   return (
@@ -8,9 +8,9 @@ export default function NotFoundPage() {
         <p className="mt-4 text-2xl font-bold">Page Not Found</p>
         <p className="text-muted-foreground mt-2 text-sm">The page you are looking for does not exist or has been moved.</p>
         <div className="mt-6 flex justify-center">
-          <Link to="/" className="bg-primary text-primary-foreground inline-flex items-center rounded-md px-4 py-2 text-sm font-medium transition-opacity hover:opacity-90">
+          <Button to="/" showArrow>
             Return Home
-          </Link>
+          </Button>
         </div>
       </div>
     </div>

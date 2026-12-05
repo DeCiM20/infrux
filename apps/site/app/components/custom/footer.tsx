@@ -1,4 +1,5 @@
 import { ArrowUpRight } from 'lucide-react'
+import { Separator } from '../ui/separator'
 import Container from './container'
 import Logo from './logo'
 
@@ -26,12 +27,14 @@ export default function Footer() {
           <a href="#faq" className="text-sm text-[#939f8e] transition-colors hover:text-[#eef3ec]">
             FAQ
           </a>
-          <a href="#/overview" className="inline-flex items-center gap-1 text-sm text-[#939f8e] transition-colors hover:text-[#eef3ec]">
-            Open demo <ArrowUpRight size={12} />
+          <a href="#get-started" className="inline-flex items-center gap-1 text-sm text-[#939f8e] transition-colors hover:text-[#eef3ec]">
+            Get started <ArrowUpRight size={12} />
           </a>
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#181c18] pt-6 font-mono text-xs text-[#687364]">
+        <Separator className="bg-[#181c18]" />
+
+        <div className="flex flex-wrap items-center justify-between gap-3 font-mono text-xs text-[#687364]">
           <span>© {new Date().getFullYear()} Infrux. Built for the builders.</span>
           <span className="inline-flex items-center gap-2">
             <span className="bg-primary inline-block size-[7px] shrink-0 rounded-full shadow-[0_0_10px_rgba(167,240,82,0.75)]" /> INFRUX / COMMAND CENTER

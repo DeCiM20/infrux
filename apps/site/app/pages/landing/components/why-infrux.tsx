@@ -1,7 +1,11 @@
-import { ArrowRight, Check } from 'lucide-react'
+import { Check } from 'lucide-react'
 import Container from '~/components/custom/container'
 import Logo from '~/components/custom/logo'
 import SectionHeading from '~/components/custom/section-heading'
+import { Badge } from '~/components/ui/badge'
+import Button from '~/components/ui/button'
+import { Card } from '~/components/ui/card'
+import { Separator } from '~/components/ui/separator'
 
 const features = [
   'Multi-server workspace',
@@ -30,10 +34,12 @@ export default function WhyInfrux() {
           </div>
         </div>
 
-        <div className="rounded-[14px] border border-[#2d3e24] bg-[#101410] bg-[radial-gradient(circle_at_50%_0%,rgba(167,240,82,0.08),transparent_60%)] p-8">
+        <Card className="rounded-[14px] border-[#2d3e24] bg-[#101410] bg-[radial-gradient(circle_at_50%_0%,rgba(167,240,82,0.08),transparent_60%)] p-8">
           <div className="mb-6 flex items-center justify-between gap-4">
             <Logo className="text-[1.2rem]" />
-            <span className="rounded-md border border-[#2a3425] px-2.5 py-1 font-mono text-[0.65rem] tracking-[0.08em] text-[#939f8e]">THE WHOLE TOOLKIT</span>
+            <Badge variant="outline" className="font-mono text-[0.65rem] tracking-[0.08em]">
+              THE WHOLE TOOLKIT
+            </Badge>
           </div>
 
           <h3 className="mb-1.5 text-[1.2rem] font-semibold">Yours. For free.</h3>
@@ -46,7 +52,7 @@ export default function WhyInfrux() {
             Just a better way to manage your VPS.
           </p>
 
-          <div className="my-5.5 h-px bg-[#232b21]" />
+          <Separator className="my-5.5" />
 
           {features.map((item) => (
             <div key={item} className="mb-2.5 flex items-center gap-2.5 text-[0.86rem] text-[#cdd8c8]">
@@ -55,11 +61,11 @@ export default function WhyInfrux() {
             </div>
           ))}
 
-          <a href="#get-started" className="bg-primary text-primary-foreground mt-5.5 inline-flex w-full items-center justify-center gap-2 rounded-lg px-5 py-3 text-sm font-semibold tracking-tight transition-all hover:-translate-y-px hover:brightness-110">
-            Run Infrux Locally <ArrowRight size={15} />
-          </a>
+          <Button href="#get-started" showArrow className="mt-5.5 w-full">
+            Run Infrux Locally
+          </Button>
           <small className="mt-3 block text-center text-[0.74rem] text-[#687364]">No signup. No credit card.</small>
-        </div>
+        </Card>
       </Container>
     </section>
   )

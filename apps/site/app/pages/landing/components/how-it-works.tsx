@@ -1,6 +1,8 @@
 import { Command, Rocket, ShieldCheck } from 'lucide-react'
 import Container from '~/components/custom/container'
 import SectionHeading from '~/components/custom/section-heading'
+import { Card, CardDescription, CardTitle } from '~/components/ui/card'
+import { Separator } from '~/components/ui/separator'
 
 const steps = [
   {
@@ -34,17 +36,18 @@ export default function HowItWorks() {
 
         <div className="mt-10 grid grid-cols-1 gap-6 min-[900px]:grid-cols-3">
           {steps.map(({ n, icon: Icon, title, text, code }) => (
-            <article key={n} className="flex flex-col rounded-xl border border-[#202620] bg-[#101310] p-6">
-              <div className="mb-4 flex items-center justify-between border-b border-[#1d221d] pb-4 font-mono text-[0.78rem] text-[#687364]">
+            <Card key={n} className="flex flex-col border-[#202620] bg-[#101310] bg-none p-6">
+              <div className="mb-4 flex items-center justify-between font-mono text-[0.78rem] text-[#687364]">
                 <span>{n}</span>
                 <Icon size={20} className="text-[#939f8e]" />
               </div>
-              <h3 className="mb-2 text-[1.08rem] font-semibold">{title}</h3>
-              <p className="mb-5 text-sm leading-[1.6] text-[#939f8e]">{text}</p>
+              <Separator className="mb-4 bg-[#1d221d]" />
+              <CardTitle className="mb-2 text-[1.08rem]">{title}</CardTitle>
+              <CardDescription className="mb-5">{text}</CardDescription>
               <div className="mt-auto rounded-lg border border-[#242d22] bg-[#0a0c0a] px-3 py-2.5 font-mono text-[0.74rem] break-words whitespace-normal text-[#cbeea6]">
                 <span className="text-primary mr-1.5">$</span> {code}
               </div>
-            </article>
+            </Card>
           ))}
         </div>
 

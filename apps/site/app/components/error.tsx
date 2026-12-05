@@ -1,4 +1,4 @@
-import { Link } from 'react-router'
+import Button from './ui/button'
 
 export default function ErrorPage() {
   return (
@@ -8,9 +8,9 @@ export default function ErrorPage() {
         <p className="mt-4 text-xl font-semibold">Something went wrong</p>
         <p className="text-muted-foreground mt-2 text-sm">An unexpected error occurred. Please try refreshing or returning home.</p>
         <div className="mt-6 flex justify-center">
-          <Link to="/" className="bg-primary text-primary-foreground inline-flex items-center rounded-md px-4 py-2 text-sm font-medium transition-opacity hover:opacity-90">
+          <Button to="/" showArrow>
             Back to Home
-          </Link>
+          </Button>
         </div>
       </div>
     </div>

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { ArrowUpRight, Menu, X } from 'lucide-react'
+import Button from '../ui/button'
 import Container from './container'
 import Logo from './logo'
 
@@ -50,12 +51,12 @@ export default function Navbar() {
             <span className="hidden items-center gap-2 font-mono text-[0.72rem] text-[#939f8e] lg:inline-flex">
               <span className="bg-primary inline-block size-[7px] shrink-0 rounded-full shadow-[0_0_10px_rgba(167,240,82,0.75)]" /> Free. Local. Yours.
             </span>
-            <a href="#get-started" className="bg-primary text-primary-foreground inline-flex items-center justify-center gap-1.5 rounded-lg px-3.5 py-2 text-[0.8125rem] font-semibold tracking-tight transition-all hover:-translate-y-px hover:brightness-110">
-              Get Started <ArrowUpRight size={14} />
-            </a>
-            <button type="button" className="inline-flex size-9 items-center justify-center rounded-lg border border-[#232823] bg-[#111411] text-[#eef3ec] min-[900px]:hidden" aria-label={open ? 'Close navigation' : 'Open navigation'} aria-expanded={open} onClick={() => setOpen(!open)}>
+            <Button href="#get-started" size="sm" endIcon={ArrowUpRight}>
+              Get Started
+            </Button>
+            <Button type="button" variant="secondary" size="icon" className="border-[#232823] bg-[#111411] min-[900px]:hidden" aria-label={open ? 'Close navigation' : 'Open navigation'} aria-expanded={open} onClick={() => setOpen(!open)}>
               {open ? <X size={21} /> : <Menu size={21} />}
-            </button>
+            </Button>
           </div>
         </div>
       </Container>
