@@ -27,9 +27,6 @@ export default function Footer() {
           <a href="#faq" className="text-sm text-[#939f8e] transition-colors hover:text-[#eef3ec]">
             FAQ
           </a>
-          <a href="#get-started" className="inline-flex items-center gap-1 text-sm text-[#939f8e] transition-colors hover:text-[#eef3ec]">
-            Get started <ArrowUpRight size={12} />
-          </a>
         </div>
 
         <Separator className="bg-[#181c18]" />

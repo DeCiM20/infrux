@@ -1,8 +1,7 @@
-import { Activity, ArrowDown, ArrowUpRight, Box, CircleCheck, Plus, Rocket, Server, ShieldCheck, Terminal } from 'lucide-react'
+import { ArrowUpRight, Box, CircleCheck, Plus, Rocket, Server, ShieldCheck, Terminal } from 'lucide-react'
 import Container from '~/components/custom/container'
 import SectionHeading from '~/components/custom/section-heading'
 import { Card, CardDescription, CardTitle } from '~/components/ui/card'
-import Sparkline from './sparkline'
 
 export default function Features() {
   return (
@@ -112,7 +111,7 @@ export default function Features() {
             <CardDescription>
               Build multi-service deployments visually, drop in your <code className="rounded bg-[#1b2219] px-1.5 py-0.5 font-mono text-[0.82em] text-[#cbeea6]">.env</code> file, preview the configuration, and roll back if a release goes wrong.
             </CardDescription>
-            <div className="mt-5 flex flex-col gap-2.5 rounded-lg border border-[#252e23] bg-[#0d100d] mt-auto px-3.5 py-3.5">
+            <div className="flex flex-col gap-2.5 rounded-lg border border-[#252e23] bg-[#0d100d] mt-auto px-3.5 py-3.5">
               {['Pulling images', 'Starting services', 'Deployment successful'].map((label, i) => (
                 <div key={label} className="flex items-center gap-2 text-[0.78rem] text-[#b7c8ab]">
                   <CircleCheck size={15} className="text-primary shrink-0" />

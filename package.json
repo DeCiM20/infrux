@@ -20,6 +20,7 @@
 		"site:dev": "pnpm --filter site dev",
 		"backend:start": "pnpm --filter backend start",
 		"site:preview": "pnpm --filter site preview",
+		"site:deploy": "pnpm --filter site run deploy",
 
 		"dev": "turbo run dev",
 		"build": "turbo run build",
