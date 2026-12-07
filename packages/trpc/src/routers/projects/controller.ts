@@ -136,6 +136,7 @@ export const write = async ({ input }: { ctx: Context; input: WriteProjectFileIn
   if (res.exitCode !== 0) throw new Error(res.stderr || `Failed to write "${input.project.path}"`)
 
   await deleteEphemeralKey("docker", `${input.cid}:projects`)
+  console.info(`[projects] file.write cid=${input.cid} project=${input.project.name} path=${input.project.path} bytes=${input.content.length}`)
   return { ok: true }
 }
 
@@ -146,6 +147,7 @@ export const action = async ({ input }: { ctx: Context; input: ProjectActionInpu
   if (res.exitCode !== 0) throw new Error(res.stderr || `Failed to ${input.action} project "${input.project}"`)
 
   await Promise.all([deleteEphemeralKey("docker", `${input.cid}:projects`), deleteEphemeralKey("docker", `${input.cid}:containers`)])
+  console.info(`[projects] action cid=${input.cid} project=${input.project} action=${input.action}`)
   return { ok: true }
 }
 
@@ -157,5 +159,6 @@ export const create = async ({ input }: { ctx: Context; input: CreateProjectInpu
   if (res.exitCode !== 0) throw new Error(res.stderr || `Failed to create project "${input.project}"`)
 
   await deleteEphemeralKey("docker", `${input.cid}:projects`)
+  console.info(`[projects] create cid=${input.cid} project=${input.project}`)
   return { ok: true }
 }

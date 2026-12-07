@@ -3,6 +3,7 @@ import path from "node:path"
 import { connections } from "@infrux/storage"
 import { env } from "../../env.js"
 import { ssh } from "../../services/ssh.js"
+import { getVpsTaskStatus, startVpsTask, type VpsTaskState } from "../../services/vps-task.js"
 import type { Context } from "../../trpc.js"
 import type { RunSetupStepInput, SetupStatusInput, SetupStep } from "./schema.js"
 
@@ -12,7 +13,8 @@ function script(filename: string): string {
 
 const SCRIPTS = { status: script("status.sh"), bootstrap: script("bootstrap.sh"), firewall: script("firewall.sh"), traefik: script("traefik.sh") } satisfies Record<"status" | SetupStep, string>
 
-export interface SetupStatus { dockerInstalled: boolean; dockerVersion: string; essentialsInstalled: boolean; ufwInstalled: boolean; ufwActive: boolean; appsDirExists: boolean; traefikRunning: boolean }
+export interface SetupTaskInfo { step: SetupStep; status: VpsTaskState; exitCode: number | null; output: string }
+export interface SetupStatus { dockerInstalled: boolean; dockerVersion: string; essentialsInstalled: boolean; ufwInstalled: boolean; ufwActive: boolean; appsDirExists: boolean; traefikRunning: boolean; activeTask: SetupTaskInfo | null }
 
 function execScriptCommand(script: string, args: (string | number)[] = []): string {
   const quotedArgs = args.map(a => `"${String(a)}"`).join(" ")
@@ -40,9 +42,13 @@ function getStepArgs(input: RunSetupStepInput, appsDir: string): (string | numbe
 
 export const status = async ({ input }: { ctx: Context; input: SetupStatusInput }): Promise<SetupStatus> => {
   const appsDir = await resolveAppsDir(input.cid)
-  const result = await ssh.exec(input.cid, execScriptCommand(SCRIPTS.status, [appsDir]))
+  const [result, bootstrapTask, firewallTask, traefikTask] = await Promise.all([ssh.exec(input.cid, execScriptCommand(SCRIPTS.status, [appsDir])), getVpsTaskStatus(input.cid, "setup-bootstrap"), getVpsTaskStatus(input.cid, "setup-firewall"), getVpsTaskStatus(input.cid, "setup-traefik")])
   if (result.exitCode !== 0 && !result.stdout) throw new Error(`Failed to check server setup status: ${result.stderr || "unknown error"}`)
-  return JSON.parse(result.stdout.trim()) as SetupStatus
+  const base = JSON.parse(result.stdout.trim()) as Omit<SetupStatus, "activeTask">
+
+  const tasks: SetupTaskInfo[] = [{ step: "bootstrap", ...bootstrapTask }, { step: "firewall", ...firewallTask }, { step: "traefik", ...traefikTask }]
+  const activeTask = tasks.find(t => t.status === "running") ?? tasks.find(t => t.status === "failed") ?? null
+  return { ...base, activeTask }
 }
 
 function state(step: SetupStep, current: SetupStatus): void {
@@ -56,13 +62,9 @@ export const run = async ({ ctx, input }: { ctx: Context; input: RunSetupStepInp
   const current = await status({ ctx, input: { cid: input.cid } })
   state(input.step, current)
 
-  const command = execScriptCommand(SCRIPTS[input.step], getStepArgs(input, appsDir))
-  const result = await ssh.exec(input.cid, command, { passphrase: input.passphrase, timeoutMs: 180_000 })
-
-  const output = [result.stdout, result.stderr].filter(Boolean).join("\n").trim()
-  if (result.exitCode !== 0) throw new Error(output || `Setup step "${input.step}" failed with exit code ${result.exitCode}`)
-
+  const result = await startVpsTask(input.cid, `setup-${input.step}`, SCRIPTS[input.step], getStepArgs(input, appsDir))
   if (input.step === "bootstrap") await connections.update(input.cid, { appsDir })
+  console.info(`[setup] run cid=${input.cid} step=${input.step} appsDir=${appsDir}${input.step === "firewall" ? ` sshPort=${input.sshPort}` : ""} started=${result.started} alreadyRunning=${result.alreadyRunning}`)
 
-  return { ok: true, step: input.step, output }
+  return { ok: true, step: input.step, started: result.started, alreadyRunning: result.alreadyRunning }
 }

@@ -110,6 +110,7 @@ export const connect = async ({ input }: { ctx: Context; input: ConnectRegistryI
 
   await connections.update(input.cid, { registries })
   await deleteEphemeralKey("registry", `${input.cid}:status`)
+  console.info(`[registry] connect cid=${input.cid} provider=${input.provider} registry=${registryUrl} username=${input.username}`)
 
   return { ok: true, registry: entry }
 }
@@ -126,6 +127,7 @@ export const remove = async ({ input }: { ctx: Context; input: RemoveRegistryInp
   const registries = conn.registries.filter(r => r.id !== input.registryId)
   await connections.update(input.cid, { registries })
   await deleteEphemeralKey("registry", `${input.cid}:status`)
+  console.info(`[registry] remove cid=${input.cid} registryId=${input.registryId} registry=${target.registryUrl}`)
 
   return { removed: true }
 }

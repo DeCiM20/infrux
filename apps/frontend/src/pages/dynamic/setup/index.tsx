@@ -1,9 +1,9 @@
 import { Box, Globe, RefreshCw, Shield, Terminal } from "lucide-react"
 import { useState } from "react"
 import { toast } from "sonner"
+import { ErrorState } from "~/components/extra/error-state"
 import { Field } from "~/components/extra/field"
 import { CheckLine } from "~/components/extra/icons"
-import { ErrorState } from "~/components/extra/error-state"
 import { PageHeading } from "~/components/extra/page-heading"
 import { Panel } from "~/components/extra/panel"
 import { Spinner } from "~/components/extra/spinner"
@@ -25,7 +25,7 @@ export default function SetupPage() {
   const [activeStep, setActiveStep] = useState<SetupStepId | null>(null)
   const [lastOutput, setLastOutput] = useState<string>("")
 
-  const { data: status, isLoading, isFetching, isError, error, refetch } = api.setup.status.useQuery({ cid }, { retry: false })
+  const { data: status, isLoading, isFetching, isError, error, refetch } = api.setup.status.useQuery({ cid }, { retry: false, refetchInterval: query => (query.state.data?.activeTask?.status === "running" ? 2500 : false) })
 
   const mutation = api.setup.run.useMutation()
 
@@ -35,8 +35,8 @@ export default function SetupPage() {
     setActiveStep(step)
     try {
       const res = await mutation.mutateAsync({ cid, step, appsDir: step === "bootstrap" ? appsDir.trim() : undefined, sshPort: Number(sshPort) || active.port, acmeEmail: step === "traefik" ? acmeEmail.trim() : undefined })
-      setLastOutput(res.output || `${label} completed successfully.`)
-      toast.success(`${label} completed`)
+      if (res.alreadyRunning) toast.info(`${label} is already running in the background`)
+      else toast.success(`Started ${label} in the background`)
       await Promise.all([refetch(), refetchInstances()])
     } catch (err) {
       const msg = err instanceof Error ? err.message : `${label} failed`
@@ -47,7 +47,9 @@ export default function SetupPage() {
     }
   }
 
-  const running = mutation.isPending
+  const runningStep: SetupStepId | null = mutation.isPending ? activeStep : status?.activeTask?.status === "running" ? status.activeTask.step : null
+  const running = Boolean(runningStep)
+  const outputToShow = lastOutput || status?.activeTask?.output || ""
 
   if (isLoading) return <SetupLoader />
 
@@ -100,8 +102,8 @@ export default function SetupPage() {
               </Field>
             </div>
             <Button disabled={running || ready} onClick={() => executeStep("bootstrap", "Core server bootstrap")}>
-              {activeStep === "bootstrap" && <Spinner size={14} />}
-              {ready ? "Already configured" : "Run bootstrap"}
+              {runningStep === "bootstrap" && <Spinner size={14} />}
+              {runningStep === "bootstrap" ? "Running bootstrap..." : ready ? "Already configured" : "Run bootstrap"}
             </Button>
           </div>
         </CardContent>
@@ -126,8 +128,8 @@ export default function SetupPage() {
               </Field>
             </div>
             <Button size="sm" disabled={running || Boolean(status?.ufwActive)} onClick={() => executeStep("firewall", "UFW firewall setup")}>
-              {activeStep === "firewall" && <Spinner size={13} />}
-              {status?.ufwActive ? "Already active" : "Enable UFW"}
+              {runningStep === "firewall" && <Spinner size={13} />}
+              {runningStep === "firewall" ? "Configuring UFW..." : status?.ufwActive ? "Already active" : "Enable UFW"}
             </Button>
           </CardContent>
         </Card>
@@ -150,21 +152,23 @@ export default function SetupPage() {
               </Field>
             </div>
             <Button size="sm" disabled={running || !status?.dockerInstalled || Boolean(status?.traefikRunning)} onClick={() => executeStep("traefik", "Traefik setup")}>
-              {activeStep === "traefik" && <Spinner size={13} />}
-              {status?.traefikRunning ? "Already running" : "Deploy Traefik"}
+              {runningStep === "traefik" && <Spinner size={13} />}
+              {runningStep === "traefik" ? "Deploying Traefik..." : status?.traefikRunning ? "Already running" : "Deploy Traefik"}
             </Button>
           </CardContent>
         </Card>
       </div>
 
-      {lastOutput && (
+      {outputToShow && (
         <Panel
-          title="Execution output"
-          description="Stdout and stderr from the last setup command."
+          title={running ? "Running setup task..." : "Execution output"}
+          description="Live output from the remote setup script."
           actions={
-            <Button size="sm" variant="ghost" onClick={() => setLastOutput("")}>
-              Clear
-            </Button>
+            !running ? (
+              <Button size="sm" variant="ghost" onClick={() => setLastOutput("")}>
+                Clear
+              </Button>
+            ) : undefined
           }
         >
           <pre className="max-h-72 overflow-auto rounded-md border bg-background p-3 font-mono text-xs whitespace-pre-wrap text-foreground">
@@ -173,7 +177,7 @@ export default function SetupPage() {
               Remote output
             </span>
             {"\n"}
-            {lastOutput}
+            {outputToShow}
           </pre>
         </Panel>
       )}

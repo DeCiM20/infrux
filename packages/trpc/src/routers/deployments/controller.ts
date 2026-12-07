@@ -50,18 +50,23 @@ async function executeRecordedDeploy(params: { cid: string; projectName: string;
   const record = await deployments.create({ cid: params.cid, projectName: params.projectName, version: params.version, previousVersion, services: params.services, status: "In progress", trigger: params.trigger, composeYaml: params.composeYaml })
 
   const startedAt = Date.now()
+  console.info(`[deployments] start cid=${params.cid} deploymentId=${record.id} project=${params.projectName} trigger=${params.trigger} version=${params.version} services=${params.services.length}`)
   try {
     const res = await ssh.exec(params.cid, `sh -s <<'INFRUX_EOF'\n${params.script}\nINFRUX_EOF`, { passphrase: params.passphrase, timeoutMs: 300_000 })
     const output = truncateOutput([res.stdout, res.stderr].filter(Boolean).join("\n").trim())
     if (res.exitCode !== 0) throw new Error(output || `Failed to deploy "${params.projectName}"`)
 
-    await deployments.update(params.cid, record.id, { status: "Success", finishedAt: new Date().toISOString(), durationMs: Date.now() - startedAt, output })
+    const durationMs = Date.now() - startedAt
+    await deployments.update(params.cid, record.id, { status: "Success", finishedAt: new Date().toISOString(), durationMs, output })
 
     await invalidateDockerCaches(params.cid)
+    console.info(`[deployments] success cid=${params.cid} deploymentId=${record.id} project=${params.projectName} durationMs=${durationMs}`)
     return { ok: true, deploymentId: record.id, projectDir: params.projectDir, output }
   } catch (err) {
+    const durationMs = Date.now() - startedAt
     const message = err instanceof Error ? err.message : `Failed to deploy "${params.projectName}"`
-    await deployments.update(params.cid, record.id, { status: "Failed", finishedAt: new Date().toISOString(), durationMs: Date.now() - startedAt, output: truncateOutput(message) })
+    await deployments.update(params.cid, record.id, { status: "Failed", finishedAt: new Date().toISOString(), durationMs, output: truncateOutput(message) })
+    console.error(`[deployments] failed cid=${params.cid} deploymentId=${record.id} project=${params.projectName} durationMs=${durationMs}`)
     throw err
   }
 }

@@ -107,7 +107,7 @@ export default function Features() {
             <span className="text-primary mb-5 inline-flex size-[38px] items-center justify-center rounded-[9px] border border-[#2b3527] bg-[#172014]">
               <Rocket size={20} />
             </span>
-            <CardTitle className="mb-2.5">From form to live stack—with one-click rollbacks.</CardTitle>
+            <CardTitle className="mb-2.5">From form to live stack-with one-click rollbacks.</CardTitle>
             <CardDescription>
               Build multi-service deployments visually, drop in your <code className="rounded bg-[#1b2219] px-1.5 py-0.5 font-mono text-[0.82em] text-[#cbeea6]">.env</code> file, preview the configuration, and roll back if a release goes wrong.
             </CardDescription>

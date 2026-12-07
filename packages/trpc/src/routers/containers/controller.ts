@@ -169,6 +169,7 @@ export const action = async ({ input }: { ctx: Context; input: ContainerActionIn
   if (res.exitCode !== 0) throw new Error(res.stderr || `Failed to ${input.action} container`)
 
   await deleteEphemeralKey("docker", `${input.cid}:containers`)
+  console.info(`[containers] action cid=${input.cid} container=${input.containerId} action=${input.action}`)
   return { ok: true }
 }
 
@@ -178,6 +179,7 @@ export const bulk = async ({ input }: { ctx: Context; input: BulkContainerAction
   if (res.exitCode !== 0) throw new Error(res.stderr || `Failed to ${input.action} selected containers`)
 
   await deleteEphemeralKey("docker", `${input.cid}:containers`)
+  console.info(`[containers] bulk cid=${input.cid} action=${input.action} count=${input.containerIds.length}`)
   return { ok: true }
 }
 
@@ -290,5 +292,6 @@ export const write = async ({ input }: { ctx: Context; input: WriteContainerFile
   const b64 = Buffer.from(input.content, "utf8").toString("base64")
   const res = await ssh.exec(input.cid, `docker exec -i "${input.containerId}" sh -c 'base64 -d > "'"${filePath}"'"'`, { stdin: b64 })
   if (res.exitCode !== 0) throw new Error(res.stderr || `Failed to write "${filePath}"`)
+  console.info(`[containers] file.write cid=${input.cid} container=${input.containerId} path=${filePath} bytes=${input.content.length}`)
   return { ok: true }
 }

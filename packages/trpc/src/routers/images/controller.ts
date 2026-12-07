@@ -79,6 +79,7 @@ export const pull = async ({ input }: { ctx: Context; input: PullImageInput }) =
   if (res.exitCode !== 0) throw new Error(res.stderr || `Failed to pull "${ref}"`)
 
   await deleteEphemeralKey("docker", `${input.cid}:images`)
+  console.info(`[images] pull cid=${input.cid} ref=${ref}`)
   return { ok: true }
 }
 
@@ -87,6 +88,7 @@ export const remove = async ({ input }: { ctx: Context; input: RemoveImageInput 
   if (res.exitCode !== 0) throw new Error(res.stderr || `Failed to remove image "${input.imageId}"`)
 
   await deleteEphemeralKey("docker", `${input.cid}:images`)
+  console.info(`[images] remove cid=${input.cid} imageId=${input.imageId}`)
   return { ok: true }
 }
 
@@ -95,5 +97,6 @@ export const prune = async ({ input }: { ctx: Context; input: PruneImagesInput }
   if (res.exitCode !== 0) throw new Error(res.stderr || "Failed to prune unused images")
 
   await deleteEphemeralKey("docker", `${input.cid}:images`)
+  console.info(`[images] prune cid=${input.cid}`)
   return { ok: true }
 }

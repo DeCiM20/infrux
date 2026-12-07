@@ -28,8 +28,8 @@ export default function CronPage() {
   const { cid } = useWorkspace()
   const utils = api.useUtils()
 
-  // Fetch Infrux-managed and unmanaged crontab entries for the active server
-  const { data, isLoading, isFetching, isError, error, refetch } = api.cron.list.useQuery({ cid }, { enabled: Boolean(cid), retry: false })
+  // Fetch Infrux-managed and unmanaged crontab entries; poll while background install is running
+  const { data, isLoading, isFetching, isError, error, refetch } = api.cron.list.useQuery({ cid }, { enabled: Boolean(cid), retry: false, refetchInterval: query => (query.state.data?.installTask.status === "running" ? 2500 : false) })
 
   const mutations = { toggle: api.cron.toggle.useMutation(), delete: api.cron.delete.useMutation(), run: api.cron.run.useMutation(), install: api.cron.install.useMutation() }
 
@@ -95,15 +95,15 @@ export default function CronPage() {
     }
   }
 
-  // Install and start the system cron service on this server
+  // Install and start the system cron service on this server (detached background task)
   async function handleInstall() {
     try {
       const res = await mutations.install.mutateAsync({ cid })
       await refreshList()
-      if (res.installed && res.serviceActive) toast.success("Cron installed and service started")
-      else if (res.installed) toast.success("Cron installed")
+      if (res.alreadyRunning) toast.info("Cron installation is already running in the background")
+      else toast.success("Started cron installation in the background")
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Failed to install cron")
+      toast.error(err instanceof Error ? err.message : "Failed to start cron installation")
     }
   }
 
@@ -123,6 +123,9 @@ export default function CronPage() {
     )
   }
 
+  const installing = mutations.install.isPending || data?.installTask.status === "running"
+  const installFailed = data?.installTask.status === "failed"
+
   if (data && !data.installed) {
     return (
       <>
@@ -132,25 +135,27 @@ export default function CronPage() {
             Refresh
           </Button>
         </PageHeading>
-        <Panel>
+        <Panel className="space-y-4">
           <Empty
             icon={<Terminal size={22} />}
-            title="Cron is not installed on this server"
-            description="Your Linux server does not have crontab installed yet. Install cron and start the background service to schedule recurring jobs."
+            title={installing ? "Installing cron on this server..." : installFailed ? "Cron installation failed" : "Cron is not installed on this server"}
+            description={installing ? "The installation is running in the background on your server. You can safely refresh or leave this page." : "Your Linux server does not have crontab installed yet. Install cron and start the background service to schedule recurring jobs."}
             action={
-              <Button disabled={mutations.install.isPending} onClick={handleInstall}>
-                {mutations.install.isPending ? <RefreshCw size={15} className="animate-spin" /> : <Download size={15} />}
-                {mutations.install.isPending ? "Installing cron..." : "Install & enable cron"}
+              <Button disabled={installing} onClick={handleInstall}>
+                {installing ? <RefreshCw size={15} className="animate-spin" /> : <Download size={15} />}
+                {installing ? "Installing cron..." : installFailed ? "Retry install" : "Install & enable cron"}
               </Button>
             }
           />
+          {data.installTask.output && <pre className="max-h-64 overflow-auto rounded-md border bg-black/40 p-3 font-mono text-xs leading-relaxed whitespace-pre-wrap text-foreground">{data.installTask.output}</pre>}
         </Panel>
       </>
     )
   }
 
-  const activeCount = jobs.filter(j => j.enabled).length
-  const pausedCount = jobs.length - activeCount
+  const active = jobs.filter(j => j.enabled).length
+  const counts = { active, paused: jobs.length - active }
+  const stats = [{ label: "Total jobs", value: jobs.length }, { label: "Active", value: counts.active }, { label: "Paused", value: counts.paused }, { label: "Unmanaged", value: unmanaged.length }]
 
   return (
     <>
@@ -171,15 +176,15 @@ export default function CronPage() {
             <AlertTriangle size={16} className="shrink-0 text-amber-400" />
             <span>The cron daemon is installed but not currently running. Scheduled jobs will not fire until the service is started.</span>
           </div>
-          <Button size="sm" variant="secondary" disabled={mutations.install.isPending} onClick={handleInstall}>
-            {mutations.install.isPending ? <RefreshCw size={13} className="animate-spin" /> : <Play size={13} />}
-            {mutations.install.isPending ? "Starting..." : "Start cron service"}
+          <Button size="sm" variant="secondary" disabled={installing} onClick={handleInstall}>
+            {installing ? <RefreshCw size={13} className="animate-spin" /> : <Play size={13} />}
+            {installing ? "Starting..." : "Start cron service"}
           </Button>
         </Panel>
       )}
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        {[{ label: "Total jobs", value: jobs.length },{ label: "Active", value: activeCount },{ label: "Paused", value: pausedCount },{ label: "Unmanaged", value: unmanaged.length }].map(stat => (
+        {stats.map(stat => (
           <Panel key={stat.label} className="p-4">
             <div className="text-muted-foreground text-xs">{stat.label}</div>
             <div className="mt-1 text-2xl font-semibold tracking-tight">{stat.value}</div>
@@ -197,7 +202,7 @@ export default function CronPage() {
           <Empty
             icon={<Clock size={22} />}
             title={jobs.length === 0 ? "No cron jobs yet" : "No matching cron jobs"}
-            description={jobs.length === 0 ? "Create your first scheduled task — Docker cleanup, container command, Compose action, or custom shell." : "Try adjusting your search or status filter."}
+            description={jobs.length === 0 ? "Create your first scheduled task - Docker cleanup, container command, Compose action, or custom shell." : "Try adjusting your search or status filter."}
             action={
               jobs.length === 0 ? (
                 <Button onClick={() => navigate("/cron/new")}>
@@ -288,7 +293,7 @@ export default function CronPage() {
       <Dialog open={Boolean(logTarget)} onOpenChange={open => !open && setLogTarget(null)}>
         <DialogContent className="sm:max-w-2xl">
           <DialogHeader>
-            <DialogTitle>Cron Logs — {logTarget?.name}</DialogTitle>
+            <DialogTitle>Cron Logs - {logTarget?.name}</DialogTitle>
             <DialogDescription>Tail of ~/.infrux/cron/{logTarget?.id}.log on this server.</DialogDescription>
           </DialogHeader>
           <pre className="text-foreground max-h-96 overflow-auto rounded-lg border bg-black/40 p-3 font-mono text-xs leading-relaxed whitespace-pre-wrap">{logs.isLoading ? "Loading logs..." : logs.data?.content || "No logs recorded yet."}</pre>
@@ -298,7 +303,7 @@ export default function CronPage() {
       <Dialog open={Boolean(runOutput)} onOpenChange={open => !open && setRunOutput(null)}>
         <DialogContent className="sm:max-w-2xl">
           <DialogHeader>
-            <DialogTitle>Run Result — {runOutput?.title}</DialogTitle>
+            <DialogTitle>Run Result - {runOutput?.title}</DialogTitle>
             <DialogDescription>
               Exited with code {runOutput?.exitCode} in {runOutput?.durationMs}ms.
             </DialogDescription>

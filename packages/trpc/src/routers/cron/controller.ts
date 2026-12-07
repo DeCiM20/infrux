@@ -4,6 +4,7 @@ import path from "node:path"
 import { deleteEphemeralKey, getEphemeralJson, setEphemeralJson } from "@infrux/redis"
 import { connections } from "@infrux/storage"
 import { ssh } from "../../services/ssh.js"
+import { getVpsTaskStatus, startVpsTask, type VpsTaskStatus } from "../../services/vps-task.js"
 import type { Context } from "../../trpc.js"
 import type { CreateCronJobInput, CronJobConfig, CronJobIdInput, CronJobLogsInput, CronJobType, InstallCronInput, ListCronJobsInput, ToggleCronJobInput, UpdateCronJobInput } from "./schema.js"
 
@@ -37,6 +38,7 @@ export interface UnmanagedCronJob {
 export interface CronListResponse {
   installed: boolean
   serviceActive: boolean
+  installTask: VpsTaskStatus
   jobs: ManagedCronJob[]
   unmanaged: UnmanagedCronJob[]
 }
@@ -224,31 +226,30 @@ export const list = async ({ input }: { ctx: Context; input: ListCronJobsInput }
   const cacheKey = `${input.cid}:cron`
   if (!input.force) {
     const cached = await getEphemeralJson<CronListResponse>("docker", cacheKey)
-    if (cached) return cached
+    if (cached && cached.installTask.status !== "running") return cached
   }
 
-  const status = await checkCronStatus(input.cid)
+  const [status, installTask] = await Promise.all([checkCronStatus(input.cid), getVpsTaskStatus(input.cid, "cron-install")])
   if (!status.installed) {
-    const result: CronListResponse = { installed: false, serviceActive: false, jobs: [], unmanaged: [] }
-    await setEphemeralJson("docker", cacheKey, result, CRON_CACHE_TTL_SECONDS)
+    const result: CronListResponse = { installed: false, serviceActive: false, installTask, jobs: [], unmanaged: [] }
+    if (installTask.status !== "running") await setEphemeralJson("docker", cacheKey, result, CRON_CACHE_TTL_SECONDS)
     return result
   }
 
   const [raw, appsDir] = await Promise.all([readRawCrontab(input.cid), getAppsDir(input.cid)])
   const { managed, unmanaged } = parseCrontab(raw, appsDir)
-  const result: CronListResponse = { installed: true, serviceActive: status.serviceActive, jobs: managed, unmanaged }
+  const result: CronListResponse = { installed: true, serviceActive: status.serviceActive, installTask, jobs: managed, unmanaged }
 
-  await setEphemeralJson("docker", cacheKey, result, CRON_CACHE_TTL_SECONDS)
+  if (installTask.status !== "running") await setEphemeralJson("docker", cacheKey, result, CRON_CACHE_TTL_SECONDS)
   return result
 }
 
-// Install and start the system cron package on the VPS (supports apt, dnf/yum, and apk)
-export const install = async ({ input }: { ctx: Context; input: InstallCronInput }): Promise<{ installed: boolean; serviceActive: boolean }> => {
-  const res = await ssh.exec(input.cid, `sh -s <<'INFRUX_EOF'\n${INSTALL_SCRIPT}\nINFRUX_EOF`)
-  if (res.exitCode !== 0) throw new Error(res.stderr || "Failed to install cron on server")
-
+// Launch detached cron installation on the VPS so SSH/HTTP never times out
+export const install = async ({ input }: { ctx: Context; input: InstallCronInput }): Promise<{ started: boolean; alreadyRunning: boolean }> => {
+  const res = await startVpsTask(input.cid, "cron-install", INSTALL_SCRIPT)
   await deleteEphemeralKey("docker", `${input.cid}:cron`)
-  return checkCronStatus(input.cid)
+  console.info(`[cron] install cid=${input.cid} started=${res.started} alreadyRunning=${res.alreadyRunning}`)
+  return res
 }
 
 // Create a new managed cron job and append it to the server's crontab
@@ -262,6 +263,7 @@ export const create = async ({ input }: { ctx: Context; input: CreateCronJobInpu
 
   await writeCrontab(input.cid, otherLines, [...managed, job], appsDir)
   await deleteEphemeralKey("docker", `${input.cid}:cron`)
+  console.info(`[cron] create cid=${input.cid} id=${job.id} name="${job.name}" type=${job.type} schedule="${job.schedule}" enabled=${job.enabled}`)
   return job
 }
 
@@ -279,6 +281,7 @@ export const update = async ({ input }: { ctx: Context; input: UpdateCronJobInpu
   managed[index] = updated
   await writeCrontab(input.cid, otherLines, managed, appsDir)
   await deleteEphemeralKey("docker", `${input.cid}:cron`)
+  console.info(`[cron] update cid=${input.cid} id=${input.id} name="${input.name}" type=${input.type} schedule="${input.schedule}" enabled=${input.enabled}`)
   return updated
 }
 
@@ -293,6 +296,7 @@ export const toggle = async ({ input }: { ctx: Context; input: ToggleCronJobInpu
   job.enabled = input.enabled
   await writeCrontab(input.cid, otherLines, managed, appsDir)
   await deleteEphemeralKey("docker", `${input.cid}:cron`)
+  console.info(`[cron] toggle cid=${input.cid} id=${input.id} enabled=${input.enabled}`)
   return job
 }
 
@@ -305,6 +309,7 @@ export const remove = async ({ input }: { ctx: Context; input: CronJobIdInput })
   await writeCrontab(input.cid, otherLines, filtered, appsDir)
   await ssh.exec(input.cid, `rm -f "$HOME/.infrux/cron/${input.id}.log"`).catch(() => {})
   await deleteEphemeralKey("docker", `${input.cid}:cron`)
+  console.info(`[cron] delete cid=${input.cid} id=${input.id}`)
   return { ok: true }
 }
 
@@ -327,7 +332,9 @@ export const run = async ({ input }: { ctx: Context; input: CronJobIdInput }): P
     await ssh.exec(input.cid, `mkdir -p "$HOME/.infrux/cron" && { echo "${header}"; printf '%s' '${payloadB64}' | base64 -d; } >> "$HOME/.infrux/cron/${job.id}.log"`).catch(() => {})
   }
 
-  return { exitCode: res.exitCode ?? -1, output: combined || "(no output)", durationMs }
+  const exitCode = res.exitCode ?? -1
+  console.info(`[cron] run cid=${input.cid} id=${job.id} name="${job.name}" type=${job.type} exitCode=${exitCode} durationMs=${durationMs}`)
+  return { exitCode, output: combined || "(no output)", durationMs }
 }
 
 // Fetch the last N lines of a job's log file from ~/.infrux/cron/<id>.log

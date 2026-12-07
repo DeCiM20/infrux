@@ -16,7 +16,7 @@
     }
   },
   "scripts": {
-    "build": "tsc -p tsconfig.json && node -e \"const fs=require('fs'),p=require('path');for(const d of fs.readdirSync('src/routers')){const s=p.join('src/routers',d,'scripts');if(fs.existsSync(s))fs.cpSync(s,p.join('dist/routers',d,'scripts'),{recursive:true});}\"",
+    "build": "tsc -p tsconfig.json && node scripts/copy-scripts.js",
     "dev": "pnpm run dev:js & pnpm run dev:types",
     "dev:js": "tsup --watch",
     "dev:types": "tsc -p tsconfig.json --watch --preserveWatchOutput",
