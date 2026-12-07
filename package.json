@@ -22,7 +22,7 @@
 		"site:preview": "pnpm --filter site preview",
 		"site:deploy": "pnpm --filter site run deploy",
 
-		"dev": "turbo run dev",
+		"dev": "turbo run dev --filter !site",
 		"build": "turbo run build",
 
 		"typecheck": "turbo run typecheck",
