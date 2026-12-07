@@ -17,6 +17,11 @@ Infrux is a self-hosted, local-first Docker & VPS control plane. It connects to 
   - Client-side `.env` drag-and-drop parser (extracts variables locally into `KEY=VALUE` inputs).
   - Optional per-service Traefik HTTPS routing, HTTP→HTTPS redirect, HSTS headers, published ports, `depends_on`, volumes, custom labels, healthchecks, CPU/memory limits, and `json-file` log rotation.
   - Live `compose.yaml` & `.env` preview before deploying, plus persisted deployment history, output logs, and 1-click rollback.
+- **Cron Jobs (`/cron`):**
+  - Manage native Linux `crontab` jobs over SSH with zero background agents.
+  - Auto-detects missing `crontab` or stopped `cron`/`crond` daemons and provides one-click installation (`apt`, `dnf`, `yum`, `apk`).
+  - Guided templates (**Docker Cleanup**, **Container Exec**, **Compose Project Action**, **HTTP Trigger**, and **Custom Shell**) with human-readable schedule pickers (`Every few minutes`, `Hourly`, `Daily`, `Weekly`, `Monthly`, or `Custom cron`) and live command preview.
+  - Pause/resume without deleting, **Run now** over SSH, optional `flock` overlap prevention, timestamped output logs (`~/.infrux/cron/<id>.log`), and visibility into existing unmanaged `crontab` entries.
 - **Projects Management:** Browse Compose projects under `appsDir`, inspect service status, edit project files, and manage `.env*` files from the **Environment** tab.
 - **Containers & Images:**
   - Start, stop, restart, delete (single & bulk), inspect details/env/mounts, and stream/view logs.
@@ -77,7 +82,9 @@ Remote execution is handled by `SshService` (`packages/trpc/src/services/ssh.ts`
 1. **Strict Host Key Verification:** Every connection verifies the server's presented host key against the stored `known_hosts` entry (`strictHostKeyChecking: true`).
 2. **Connection Pooling:** One pooled SSH client per `cid` with `15s` keepalives and a `60s` idle timeout (idle disconnect is paused while interactive PTY shells are open).
 3. **Interactive Terminals:** Host shells (`client.shell`) and container shells (`docker exec -it ... bash || sh`) stream over `/ws/terminal` (`ws`) with dynamic resize support, capped at **5 concurrent shells** per server.
-4. **Secret Handling:**
+4. **Detached Background Tasks (`vps-task.ts`):** Long-running system installs (`setup` bootstrap/firewall/traefik and `cron.install`) are launched detached on the VPS via `nohup` (`~/.infrux/tasks/<taskKey>.{sh,pid,status,log}`). This prevents SSH/HTTP timeouts, blocks duplicate concurrent runs, and automatically resumes live progress/logs in the UI after page reloads.
+5. **Action Logging:** Every mutating action across routers (`cron`, `setup`, `deployments`, `containers`, `images`, `projects`, `registry`, `instance`, `vps-task`, `ssh`) logs structured, non-sensitive operation summaries to stdout/stderr for `docker logs` debugging.
+6. **Secret Handling:**
    - Key passphrases are used only during connection establishment and are never written to disk.
    - Registry access tokens are streamed over `stdin` (`--password-stdin`) directly to `docker login` on the VPS and discarded immediately.
 
