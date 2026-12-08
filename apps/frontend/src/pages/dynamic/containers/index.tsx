@@ -3,6 +3,7 @@ import { useMemo, useState } from "react"
 import { useNavigate } from "react-router-dom"
 import { toast } from "sonner"
 import { Menu } from "~/components/extra/action-menu"
+import { ConfirmDialog } from "~/components/extra/confirm-dialog"
 import { CopyButton } from "~/components/extra/copy-button"
 import { Empty } from "~/components/extra/empty-state"
 import { ErrorState } from "~/components/extra/error-state"
@@ -40,6 +41,7 @@ export default function Containers() {
   const [inspectTarget, setInspectTarget] = useState<Container | null>(null)
   const [terminalTarget, setTerminalTarget] = useState<string | null>(null)
   const [filesTarget, setFilesTarget] = useState<string | null>(null)
+  const [deleteTarget, setDeleteTarget] = useState<Container | null>(null)
   const [tab, setTab] = useState("Overview")
 
   const { data: inspect, isLoading: isInspectLoading } = api.containers.inspect.useQuery({ cid, containerId: inspectTarget?.id ?? "" }, { enabled: Boolean(inspectTarget), retry: false })
@@ -90,7 +92,10 @@ export default function Containers() {
     try {
       await action.mutateAsync({ cid, containerId: c.id, action: type })
       toast.success(type === "delete" ? `Removed ${c.name}` : `Container ${c.name} ${type}ed`)
-      if (type === "delete") setSelected(prev => prev.filter(x => x !== c.id))
+      if (type === "delete") {
+        setSelected(prev => prev.filter(x => x !== c.id))
+        setDeleteTarget(null)
+      }
       await refreshList(true)
     } catch (err) {
       toast.error(err instanceof Error ? err.message : `Failed to ${type} ${c.name}`)
@@ -107,6 +112,54 @@ export default function Containers() {
       toast.error(err instanceof Error ? err.message : `Failed to ${action} containers`)
     }
   }
+
+  const items = (c: Container) => [
+    {
+      label: "Inspect",
+      icon: <Terminal size={14} />,
+      onClick: () => {
+        setTab("Overview")
+        setInspectTarget(c)
+      },
+    },
+    {
+      label: c.status === "Running" ? "Stop" : "Start",
+      icon: c.status === "Running" ? <Square size={14} /> : <Play size={14} />,
+      disabled: busy,
+      onClick: () => handleAction(c, c.status === "Running" ? "stop" : "start"),
+    },
+    {
+      label: "Restart",
+      icon: <RotateCw size={14} />,
+      disabled: busy,
+      onClick: () => handleAction(c, "restart"),
+    },
+    {
+      label: "View logs",
+      icon: <Terminal size={14} />,
+      onClick: () => routerNavigate(`/logs?container=${encodeURIComponent(c.name)}`),
+    },
+    {
+      label: "Terminal",
+      icon: <SquareTerminal size={14} />,
+      disabled: c.status !== "Running",
+      onClick: () => setTerminalTarget(c.name),
+    },
+    {
+      label: "Browse files",
+      icon: <FolderOpen size={14} />,
+      disabled: c.status !== "Running",
+      onClick: () => setFilesTarget(c.name),
+    },
+    {
+      label: "Delete",
+      icon: <Trash2 size={14} />,
+      danger: true,
+      separator: true,
+      disabled: busy,
+      onClick: () => setDeleteTarget(c),
+    },
+  ]
 
   return (
     <>
@@ -202,55 +255,7 @@ export default function Containers() {
                   <TableCell className="font-mono text-xs">{c.memoryMb} MB</TableCell>
                   <TableCell className="text-xs text-muted-foreground">{c.created}</TableCell>
                   <TableCell onClick={e => e.stopPropagation()}>
-                    <Menu
-                      items={[
-                        {
-                          label: "Inspect",
-                          icon: <Terminal size={14} />,
-                          onClick: () => {
-                            setTab("Overview")
-                            setInspectTarget(c)
-                          },
-                        },
-                        {
-                          label: c.status === "Running" ? "Stop" : "Start",
-                          icon: c.status === "Running" ? <Square size={14} /> : <Play size={14} />,
-                          disabled: busy,
-                          onClick: () => handleAction(c, c.status === "Running" ? "stop" : "start"),
-                        },
-                        {
-                          label: "Restart",
-                          icon: <RotateCw size={14} />,
-                          disabled: busy,
-                          onClick: () => handleAction(c, "restart"),
-                        },
-                        {
-                          label: "View logs",
-                          icon: <Terminal size={14} />,
-                          onClick: () => routerNavigate(`/logs?container=${encodeURIComponent(c.name)}`),
-                        },
-                        {
-                          label: "Terminal",
-                          icon: <SquareTerminal size={14} />,
-                          disabled: c.status !== "Running",
-                          onClick: () => setTerminalTarget(c.name),
-                        },
-                        {
-                          label: "Browse files",
-                          icon: <FolderOpen size={14} />,
-                          disabled: c.status !== "Running",
-                          onClick: () => setFilesTarget(c.name),
-                        },
-                        {
-                          label: "Delete",
-                          icon: <Trash2 size={14} />,
-                          danger: true,
-                          separator: true,
-                          disabled: busy,
-                          onClick: () => handleAction(c, "delete"),
-                        },
-                      ]}
-                    />
+                    <Menu items={items(c)} />
                   </TableCell>
                 </TableRow>
               ))}
@@ -352,6 +357,17 @@ export default function Containers() {
 
       <ContainerTerminalModal cid={cid} containerName={terminalTarget} open={Boolean(terminalTarget)} onOpenChange={open => !open && setTerminalTarget(null)} />
       <ContainerFilesModal cid={cid} containerName={filesTarget} open={Boolean(filesTarget)} onOpenChange={open => !open && setFilesTarget(null)} />
+      <ConfirmDialog
+        open={Boolean(deleteTarget)}
+        onOpenChange={open => !open && setDeleteTarget(null)}
+        title="Delete Container?"
+        description={`This will permanently remove container "${deleteTarget?.name}" (${deleteTarget?.image}) from this host.`}
+        confirmLabel="Delete container"
+        loading={action.isPending}
+        onConfirm={() => {
+          if (deleteTarget) return handleAction(deleteTarget, "delete")
+        }}
+      />
     </>
   )
 }

@@ -2,6 +2,7 @@ import { AlertTriangle, Clock, Download, FileText, Pause, Play, Plus, RefreshCw,
 import { useState } from "react"
 import { useNavigate } from "react-router-dom"
 import { toast } from "sonner"
+import { ConfirmDialog } from "~/components/extra/confirm-dialog"
 import { Empty } from "~/components/extra/empty-state"
 import { ErrorState } from "~/components/extra/error-state"
 import { PageHeading } from "~/components/extra/page-heading"
@@ -37,6 +38,7 @@ export default function CronPage() {
   const [statusFilter, setStatusFilter] = useState("All")
   const [runningId, setRunningId] = useState<string | null>(null)
   const [logTarget, setLogTarget] = useState<ManagedCronJob | null>(null)
+  const [deleteTarget, setDeleteTarget] = useState<ManagedCronJob | null>(null)
   const [runOutput, setRunOutput] = useState<{ title: string; exitCode: number; output: string; durationMs: number } | null>(null)
 
   // Load saved log output only when the user opens a job's log dialog
@@ -74,6 +76,7 @@ export default function CronPage() {
     try {
       await mutations.delete.mutateAsync({ cid, id: job.id })
       await refreshList()
+      setDeleteTarget(null)
       toast.success(`Deleted "${job.name}"`)
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Failed to delete job")
@@ -258,7 +261,7 @@ export default function CronPage() {
                       <Button variant="ghost" size="icon-sm" title="Edit" onClick={() => navigate(`/cron/${job.id}/edit`)}>
                         <Wrench size={14} />
                       </Button>
-                      <Button variant="ghost" size="icon-sm" title="Delete" className="text-destructive hover:text-destructive" onClick={() => handleDelete(job)}>
+                      <Button variant="ghost" size="icon-sm" title="Delete" className="text-destructive hover:text-destructive" onClick={() => setDeleteTarget(job)}>
                         <Trash2 size={14} />
                       </Button>
                     </div>
@@ -311,6 +314,18 @@ export default function CronPage() {
           <pre className="text-foreground max-h-96 overflow-auto rounded-lg border bg-black/40 p-3 font-mono text-xs leading-relaxed whitespace-pre-wrap">{runOutput?.output}</pre>
         </DialogContent>
       </Dialog>
+
+      <ConfirmDialog
+        open={Boolean(deleteTarget)}
+        onOpenChange={open => !open && setDeleteTarget(null)}
+        title="Delete Cron Job?"
+        description={`This will permanently remove "${deleteTarget?.name}" from crontab and delete its saved log file on this server.`}
+        confirmLabel="Delete job"
+        loading={mutations.delete.isPending}
+        onConfirm={() => {
+          if (deleteTarget) return handleDelete(deleteTarget)
+        }}
+      />
     </>
   )
 }

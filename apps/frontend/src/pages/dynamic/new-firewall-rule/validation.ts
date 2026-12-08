@@ -17,7 +17,16 @@ function isValidPortRange(value: string): boolean {
   return true
 }
 
-export function validateRuleForm(state: FirewallRuleFormState): FirewallRuleFormErrors {
+function portMatches(portSpec: string, targetPort: number): boolean {
+  if (portSpec === "any") return true
+  const [startStr, endStr] = portSpec.split(":")
+  const start = Number(startStr)
+  if (!endStr) return start === targetPort
+  const end = Number(endStr)
+  return targetPort >= start && targetPort <= end
+}
+
+export function validateRuleForm(state: FirewallRuleFormState, sshPort?: number): FirewallRuleFormErrors {
   const out: FirewallRuleFormErrors = {}
   const port = state.port.trim()
   const from = state.from.trim() || "any"
@@ -26,6 +35,7 @@ export function validateRuleForm(state: FirewallRuleFormState): FirewallRuleForm
   if (!port) out.port = "Port is required"
   else if (!PORT_REGEX.test(port) || !isValidPortRange(port)) out.port = "Enter a valid port (1–65535), range (8000:8080), or any"
   else if (port.includes(":") && state.protocol === "any") out.protocol = "Port ranges require a specific protocol (TCP or UDP)"
+  else if (sshPort && state.direction === "in" && (state.action === "deny" || state.action === "reject") && (state.protocol === "any" || state.protocol === "tcp") && portMatches(port, sshPort)) out.port = `Cannot ${state.action} inbound TCP traffic on active SSH port ${sshPort}`
 
   if (!IP_OR_CIDR_REGEX.test(from)) out.from = "Enter a valid IP, CIDR (e.g. 10.0.0.0/8), or any"
 

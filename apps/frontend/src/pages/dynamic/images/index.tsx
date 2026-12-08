@@ -2,6 +2,7 @@ import { ArrowDownToLine, Boxes, HardDrive, Package, RefreshCw, Trash2 } from "l
 import { useState } from "react"
 import { toast } from "sonner"
 import { Menu } from "~/components/extra/action-menu"
+import { ConfirmDialog } from "~/components/extra/confirm-dialog"
 import { CopyButton } from "~/components/extra/copy-button"
 import { Empty } from "~/components/extra/empty-state"
 import { ErrorState } from "~/components/extra/error-state"
@@ -37,6 +38,8 @@ export default function Images() {
   const [pullOpen, setPullOpen] = useState(false)
   const [repository, setRepository] = useState("")
   const [tag, setTag] = useState("latest")
+  const [removeTarget, setRemoveTarget] = useState<ImageItem | null>(null)
+  const [pruneOpen, setPruneOpen] = useState(false)
 
   async function refreshList(force = true) {
     const fresh = await utils.images.list.fetch({ cid, force })
@@ -82,6 +85,7 @@ export default function Images() {
   async function handleRemove(img: ImageItem) {
     try {
       await mutations.remove.mutateAsync({ cid, imageId: img.id })
+      setRemoveTarget(null)
       toast.success(`Removed ${img.repository}:${img.tag}`)
       await refreshList(true)
     } catch (err) {
@@ -92,6 +96,7 @@ export default function Images() {
   async function handlePrune() {
     try {
       await mutations.prune.mutateAsync({ cid })
+      setPruneOpen(false)
       toast.success("Pruned unused images")
       await refreshList(true)
     } catch (err) {
@@ -107,7 +112,7 @@ export default function Images() {
           Refresh
         </Button>
         {unusedCount > 0 && (
-          <Button variant="secondary" disabled={busy} onClick={handlePrune}>
+          <Button variant="secondary" disabled={busy} onClick={() => setPruneOpen(true)}>
             {mutations.prune.isPending ? <Spinner size={14} /> : <Trash2 size={14} />}
             Prune unused ({unusedCount})
           </Button>
@@ -179,17 +184,7 @@ export default function Images() {
                   <TableCell className="font-mono text-xs">{img.sizeMb} MB</TableCell>
                   <TableCell className="text-xs text-muted-foreground">{img.created}</TableCell>
                   <TableCell>
-                    <Menu
-                      items={[
-                        {
-                          label: "Remove image",
-                          icon: <Trash2 size={14} />,
-                          danger: true,
-                          disabled: img.used || busy,
-                          onClick: () => handleRemove(img),
-                        },
-                      ]}
-                    />
+                    <Menu items={[{ label: "Remove image", icon: <Trash2 size={14} />, danger: true, disabled: img.used || busy, onClick: () => setRemoveTarget(img) }]} />
                   </TableCell>
                 </TableRow>
               ))}
@@ -217,6 +212,20 @@ export default function Images() {
           </div>
         </form>
       </Modal>
+
+      <ConfirmDialog
+        open={Boolean(removeTarget)}
+        onOpenChange={open => !open && setRemoveTarget(null)}
+        title="Remove Docker Image?"
+        description={`This will permanently remove "${removeTarget?.repository}:${removeTarget?.tag}" from this host.`}
+        confirmLabel="Remove image"
+        loading={mutations.remove.isPending}
+        onConfirm={() => {
+          if (removeTarget) return handleRemove(removeTarget)
+        }}
+      />
+
+      <ConfirmDialog open={pruneOpen} onOpenChange={setPruneOpen} title="Prune Unused Images?" description={`This will remove ${unusedCount} unused Docker ${unusedCount === 1 ? "image" : "images"} from this host to free disk space.`} confirmLabel="Prune images" loading={mutations.prune.isPending} onConfirm={handlePrune} />
     </>
   )
 }

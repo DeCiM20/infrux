@@ -2,6 +2,7 @@ import { ChevronDown, ChevronRight, FolderClosed, Play, Plus, RefreshCw, RotateC
 import { useState } from "react"
 import { toast } from "sonner"
 import { Menu } from "~/components/extra/action-menu"
+import { ConfirmDialog } from "~/components/extra/confirm-dialog"
 import { Empty } from "~/components/extra/empty-state"
 import { ErrorState } from "~/components/extra/error-state"
 import { ContainerIcon } from "~/components/extra/icons"
@@ -32,6 +33,7 @@ export default function Projects() {
   const [expanded, setExpanded] = useState<string[]>([])
   const [createOpen, setCreateOpen] = useState(false)
   const [editing, setEditing] = useState<{ name: string; path: string } | null>(null)
+  const [downTarget, setDownTarget] = useState<ProjectItem | null>(null)
 
   async function refreshList(force = true) {
     const fresh = await utils.projects.list.fetch({ cid, force })
@@ -127,26 +129,9 @@ export default function Projects() {
                       <span className="text-xs text-muted-foreground tracking-widest">{p.composeStatus}</span>
                       <Menu
                         items={[
-                          {
-                            label: p.status === "Running" ? "Stop" : "Start",
-                            icon: p.status === "Running" ? <Square size={14} /> : <Play size={14} />,
-                            disabled: actionMutation.isPending || !p.composeFile,
-                            onClick: () => handleAction(p, p.status === "Running" ? "stop" : "start"),
-                          },
-                          {
-                            label: "Restart",
-                            icon: <RotateCw size={14} />,
-                            disabled: actionMutation.isPending || !p.composeFile,
-                            onClick: () => handleAction(p, "restart"),
-                          },
-                          {
-                            label: "Compose down",
-                            icon: <Trash2 size={14} />,
-                            danger: true,
-                            separator: true,
-                            disabled: actionMutation.isPending || !p.composeFile,
-                            onClick: () => handleAction(p, "down"),
-                          },
+                          { label: p.status === "Running" ? "Stop" : "Start", icon: p.status === "Running" ? <Square size={14} /> : <Play size={14} />, disabled: actionMutation.isPending || !p.composeFile, onClick: () => handleAction(p, p.status === "Running" ? "stop" : "start") },
+                          { label: "Restart", icon: <RotateCw size={14} />, disabled: actionMutation.isPending || !p.composeFile, onClick: () => handleAction(p, "restart") },
+                          { label: "Compose down", icon: <Trash2 size={14} />, danger: true, separator: true, disabled: actionMutation.isPending || !p.composeFile, onClick: () => setDownTarget(p) },
                         ]}
                       />
                     </div>
@@ -166,6 +151,20 @@ export default function Projects() {
       <CreateProjectModal cid={cid} open={createOpen} onOpenChange={setCreateOpen} onCreated={() => refreshList(true)} />
 
       <FileEditorModal cid={cid} target={editing} onClose={() => setEditing(null)} />
+
+      <ConfirmDialog
+        open={Boolean(downTarget)}
+        onOpenChange={open => !open && setDownTarget(null)}
+        title="Compose Down Project?"
+        description={`This will stop and remove all containers and networks for "${downTarget?.name}".`}
+        confirmLabel="Compose down"
+        loading={actionMutation.isPending}
+        onConfirm={async () => {
+          if (!downTarget) return
+          await handleAction(downTarget, "down")
+          setDownTarget(null)
+        }}
+      />
     </>
   )
 }

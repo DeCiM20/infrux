@@ -1,7 +1,8 @@
-import { AlertTriangle, Download, Lock, Plus, Power, PowerOff, RefreshCw, RotateCcw, Shield, ShieldAlert, ShieldCheck, Trash2 } from "lucide-react"
+import { AlertTriangle, Download, Lock, Plus, Power, PowerOff, RefreshCw, RotateCcw, Shield, ShieldCheck, Trash2 } from "lucide-react"
 import { useState } from "react"
 import { useNavigate } from "react-router-dom"
 import { toast } from "sonner"
+import { ConfirmDialog } from "~/components/extra/confirm-dialog"
 import { Empty } from "~/components/extra/empty-state"
 import { ErrorState } from "~/components/extra/error-state"
 import { PageHeading } from "~/components/extra/page-heading"
@@ -12,7 +13,6 @@ import { Spinner } from "~/components/extra/spinner"
 import { Status, Badge as StatusBadge } from "~/components/extra/status-badge"
 import { Badge } from "~/components/ui/badge"
 import { Button } from "~/components/ui/button"
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "~/components/ui/dialog"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "~/components/ui/table"
 import { useWorkspace } from "~/context/workspace"
 import { api, type RouterOutputsClient } from "~/lib/trpc"
@@ -76,8 +76,10 @@ export default function FirewallPage() {
   }
 
   function isSshRule(rule: FirewallRule): boolean {
+    if (rule.direction !== "IN") return false
+    if (rule.action !== "ALLOW" && rule.action !== "LIMIT") return false
     const port = String(data?.sshPort ?? 22)
-    return rule.direction === "IN" && (rule.to === port || rule.to.startsWith(`${port}/`))
+    return rule.to === port || rule.to.startsWith(`${port}/`) || rule.to.startsWith(`${port} `)
   }
 
   async function executeDelete(rule: FirewallRule) {
@@ -219,7 +221,11 @@ export default function FirewallPage() {
                 <Select
                   value={data.defaultIncoming ?? "deny"}
                   onChange={v => handlePolicyChange("incoming", v as FirewallPolicy)}
-                  options={[{ value: "deny", label: "Deny" }, { value: "reject", label: "Reject" }, { value: "allow", label: "Allow" }]}
+                  options={[
+                    { value: "deny", label: "Deny" },
+                    { value: "reject", label: "Reject" },
+                    { value: "allow", label: "Allow" },
+                  ]}
                   className="h-8 w-28 text-xs"
                 />
               </div>
@@ -228,7 +234,11 @@ export default function FirewallPage() {
                 <Select
                   value={data.defaultOutgoing ?? "allow"}
                   onChange={v => handlePolicyChange("outgoing", v as FirewallPolicy)}
-                  options={[{ value: "allow", label: "Allow" }, { value: "deny", label: "Deny" }, { value: "reject", label: "Reject" }]}
+                  options={[
+                    { value: "allow", label: "Allow" },
+                    { value: "deny", label: "Deny" },
+                    { value: "reject", label: "Reject" },
+                  ]}
                   className="h-8 w-28 text-xs"
                 />
               </div>
@@ -255,13 +265,23 @@ export default function FirewallPage() {
             <Select
               value={actionFilter}
               onChange={setActionFilter}
-              options={[{ value: "All", label: "All actions" }, { value: "ALLOW", label: "Allow" }, { value: "LIMIT", label: "Limit" }, { value: "DENY", label: "Deny" }, { value: "REJECT", label: "Reject" }]}
+              options={[
+                { value: "All", label: "All actions" },
+                { value: "ALLOW", label: "Allow" },
+                { value: "LIMIT", label: "Limit" },
+                { value: "DENY", label: "Deny" },
+                { value: "REJECT", label: "Reject" },
+              ]}
               className="w-32"
             />
             <Select
               value={directionFilter}
               onChange={setDirectionFilter}
-              options={[{ value: "All", label: "All directions" }, { value: "IN", label: "Inbound" }, { value: "OUT", label: "Outbound" }]}
+              options={[
+                { value: "All", label: "All directions" },
+                { value: "IN", label: "Inbound" },
+                { value: "OUT", label: "Outbound" },
+              ]}
               className="w-36"
             />
           </div>
@@ -319,9 +339,15 @@ export default function FirewallPage() {
                   <TableCell className="font-mono text-xs text-muted-foreground">{rule.from.replace(/\s*\(v6\)/i, "")}</TableCell>
                   <TableCell className="text-xs text-muted-foreground">{rule.comment || "-"}</TableCell>
                   <TableCell className="text-right">
-                    <Button variant="ghost" size="icon-sm" title="Delete rule" className="text-destructive hover:text-destructive" disabled={deletingNumber === rule.number} onClick={() => (isSshRule(rule) ? setDeleteTarget(rule) : executeDelete(rule))}>
-                      {deletingNumber === rule.number ? <Spinner size={14} /> : <Trash2 size={14} />}
-                    </Button>
+                    {isSshRule(rule) ? (
+                      <Button variant="ghost" size="icon-sm" disabled title={`Protected SSH port (${data.sshPort}) rule cannot be deleted`}>
+                        <Lock size={14} className="text-muted-foreground" />
+                      </Button>
+                    ) : (
+                      <Button variant="ghost" size="icon-sm" title="Delete rule" className="text-destructive hover:text-destructive" disabled={deletingNumber === rule.number} onClick={() => setDeleteTarget(rule)}>
+                        {deletingNumber === rule.number ? <Spinner size={14} /> : <Trash2 size={14} />}
+                      </Button>
+                    )}
                   </TableCell>
                 </TableRow>
               ))}
@@ -330,49 +356,19 @@ export default function FirewallPage() {
         )}
       </Panel>
 
-      <Dialog open={Boolean(deleteTarget)} onOpenChange={open => !open && setDeleteTarget(null)}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-              <ShieldAlert className="size-4 text-destructive" />
-              Delete SSH Firewall Rule?
-            </DialogTitle>
-            <DialogDescription>
-              Rule #{deleteTarget?.number} ({deleteTarget?.to}) appears to match your active SSH port ({data.sshPort}). Deleting it could lock you out of {active.name} unless another rule allows SSH.
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button variant="secondary" onClick={() => setDeleteTarget(null)}>
-              Cancel
-            </Button>
-            <Button variant="destructive" disabled={deletingNumber !== null} onClick={() => deleteTarget && executeDelete(deleteTarget)}>
-              {deletingNumber !== null && <Spinner size={14} />}
-              Delete anyway
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <ConfirmDialog
+        open={Boolean(deleteTarget)}
+        onOpenChange={open => !open && setDeleteTarget(null)}
+        title={deleteTarget && isSshRule(deleteTarget) ? "Delete SSH Firewall Rule?" : "Delete Firewall Rule?"}
+        description={deleteTarget && isSshRule(deleteTarget) ? `Rule #${deleteTarget.number} (${deleteTarget.to}) appears to match your active SSH port (${data.sshPort}). Deleting it could lock you out of ${active.name} unless another rule allows SSH.` : `This will permanently remove rule #${deleteTarget?.number} (${deleteTarget?.to}) from UFW on ${active.name}.`}
+        confirmLabel={deleteTarget && isSshRule(deleteTarget) ? "Delete anyway" : "Delete rule"}
+        loading={deletingNumber !== null}
+        onConfirm={() => {
+          if (deleteTarget) return executeDelete(deleteTarget)
+        }}
+      />
 
-      <Dialog open={resetOpen} onOpenChange={setResetOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-              <ShieldAlert className="size-4 text-destructive" />
-              Reset All Firewall Rules?
-            </DialogTitle>
-            <DialogDescription>This will remove all UFW rules and disable the firewall on {active.name}. You can re-enable it at any time.</DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button variant="secondary" disabled={mutations.reset.isPending} onClick={() => setResetOpen(false)}>
-              Cancel
-            </Button>
-            <Button variant="destructive" disabled={mutations.reset.isPending} onClick={handleReset}>
-              {mutations.reset.isPending && <Spinner size={14} />}
-              Reset firewall
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <ConfirmDialog open={resetOpen} onOpenChange={setResetOpen} title="Reset All Firewall Rules?" description={`This will remove all UFW rules and disable the firewall on ${active.name}. You can re-enable it at any time.`} confirmLabel="Reset firewall" loading={mutations.reset.isPending} onConfirm={handleReset} />
     </>
   )
 }

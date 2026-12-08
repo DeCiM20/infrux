@@ -24,7 +24,7 @@ export default function NewFirewallRulePage() {
   const [state, setState] = useState<FirewallRuleFormState>(() => createInitialRuleState())
   const [submitted, setSubmitted] = useState(false)
 
-  const errors = useMemo(() => validateRuleForm(state), [state])
+  const errors = useMemo(() => validateRuleForm(state, sshPort), [state, sshPort])
   const shownErrors = submitted ? errors : {}
   const commandPreview = useMemo(() => buildRulePreview(state), [state])
 

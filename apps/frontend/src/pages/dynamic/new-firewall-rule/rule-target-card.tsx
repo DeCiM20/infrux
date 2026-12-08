@@ -10,7 +10,12 @@ export function RuleTargetCard({ state, errors, commandPreview, onUpdate }: { st
       <div className="grid gap-4">
         <div className="grid items-start gap-4 sm:grid-cols-3">
           <Field label="Direction" required>
-            <Select value={state.direction} onChange={v => onUpdate("direction", v as FirewallRuleDirection)} className="w-full" options={[{ value: "in", label: "Inbound (IN)" }, { value: "out", label: "Outbound (OUT)" }]} />
+            <Select
+              value={state.direction}
+              onChange={v => onUpdate("direction", v as FirewallRuleDirection)}
+              className="w-full"
+              options={[{ value: "in", label: "Inbound (IN)" }, { value: "out", label: "Outbound (OUT)" }]}
+            />
           </Field>
 
           <Field label="Port or Range" required error={errors.port} hint="Single port (443), range (8000:8080), or any">

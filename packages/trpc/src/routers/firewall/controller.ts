@@ -54,7 +54,12 @@ async function invalidateCache(cid: string): Promise<void> {
   await deleteEphemeralKey("docker", cacheKey(cid))
 }
 
-interface ParseVerboseOutputProps { active: boolean; defaultIncoming: FirewallPolicy | null; defaultOutgoing: FirewallPolicy | null; logging: string | null }
+interface ParseVerboseOutputProps {
+  active: boolean
+  defaultIncoming: FirewallPolicy | null
+  defaultOutgoing: FirewallPolicy | null
+  logging: string | null
+}
 
 function parseVerboseOutput(output: string): ParseVerboseOutputProps {
   const active = /^Status:\s*active\b/im.test(output)
@@ -177,7 +182,36 @@ export const setPolicy = async ({ input }: { ctx: Context; input: SetDefaultPoli
   return { ok: true }
 }
 
+function portMatches(portSpec: string, targetPort: number): boolean {
+  if (portSpec === "any") return true
+  const [startStr, endStr] = portSpec.split(":")
+  const start = Number(startStr)
+  if (!endStr) return start === targetPort
+  const end = Number(endStr)
+  return targetPort >= start && targetPort <= end
+}
+
+function isBlockingSshInput(input: AddRuleInput, sshPort: number): boolean {
+  if (input.direction !== "in") return false
+  if (input.action !== "deny" && input.action !== "reject") return false
+  if (input.protocol !== "any" && input.protocol !== "tcp") return false
+  return portMatches(input.port, sshPort)
+}
+
+function isProtectedSshRule(rule: FirewallRule, sshPort: number): boolean {
+  if (rule.direction !== "IN") return false
+  if (rule.action !== "ALLOW" && rule.action !== "LIMIT") return false
+  const port = String(sshPort)
+  return rule.to === port || rule.to.startsWith(`${port}/`) || rule.to.startsWith(`${port} `)
+}
+
 export const addRule = async ({ input }: { ctx: Context; input: AddRuleInput }) => {
+  const conn = await connections.get(input.cid)
+  const sshPort = conn?.port || 22
+  if (isBlockingSshInput(input, sshPort)) {
+    throw new Error(`Cannot ${input.action} inbound TCP traffic on active SSH port ${sshPort} because it would lock you out of the server.`)
+  }
+
   const parts = ["$SUDO ufw", input.action, input.direction]
   if (input.protocol !== "any") parts.push("proto", input.protocol)
   parts.push("from", input.from || "any", "to", "any")
@@ -193,6 +227,15 @@ export const addRule = async ({ input }: { ctx: Context; input: AddRuleInput }) 
 }
 
 export const deleteRule = async ({ input }: { ctx: Context; input: DeleteRuleInput }) => {
+  const conn = await connections.get(input.cid)
+  const sshPort = conn?.port || 22
+  const statusResult = await ssh.exec(input.cid, execScriptCommand(STATUS_SCRIPT), { timeoutMs: 15_000 })
+  if (statusResult.exitCode === 0 && statusResult.stdout) {
+    const parsed = parseStatusOutput(statusResult.stdout, sshPort, { status: "idle", exitCode: null, output: "" })
+    const targetRule = parsed.rules.find(r => r.number === input.ruleNumber)
+    if (targetRule && isProtectedSshRule(targetRule, sshPort)) throw new Error(`Cannot delete rule #${input.ruleNumber} because it protects your active SSH port (${sshPort}).`)
+  }
+
   const cmd = `${sudoPrefix()}; $SUDO ufw --force delete ${input.ruleNumber}`
   const result = await ssh.exec(input.cid, cmd, { timeoutMs: 15_000 })
   if (result.exitCode !== 0) throw new Error(result.stderr.trim() || result.stdout.trim() || `Failed to delete rule #${input.ruleNumber}`)

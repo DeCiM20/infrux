@@ -2,6 +2,7 @@ import { KeyRound, Package, Plus, RefreshCw, Trash2 } from "lucide-react"
 import type React from "react"
 import { useState } from "react"
 import { toast } from "sonner"
+import { ConfirmDialog } from "~/components/extra/confirm-dialog"
 import { Field } from "~/components/extra/field"
 import { Modal } from "~/components/extra/modal"
 import { Select } from "~/components/extra/select"
@@ -39,6 +40,7 @@ export function ContainerRegistriesCard() {
   const [username, setUsername] = useState("")
   const [token, setToken] = useState("")
   const [removingId, setRemovingId] = useState<string | null>(null)
+  const [removeTarget, setRemoveTarget] = useState<RegistryStatusItem | null>(null)
 
   const registries: RegistryStatusItem[] = statusData?.registries ?? configured.map(r => ({ ...r, authenticated: false }))
 
@@ -100,6 +102,7 @@ export function ContainerRegistriesCard() {
     try {
       await mutations.remove.mutateAsync({ cid, registryId: item.id })
       await Promise.all([refetchInstances(), refreshStatus()])
+      setRemoveTarget(null)
       toast.success(`Removed ${item.registryUrl}`)
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Failed to remove registry")
@@ -181,7 +184,7 @@ export function ContainerRegistriesCard() {
                       </Button>
                     )}
 
-                    <Button type="button" variant="ghost" size="icon-sm" aria-label={`Remove ${item.registryUrl}`} disabled={mutations.remove.isPending && removingId === item.id} onClick={() => handleRemove(item)} className="text-muted-foreground hover:text-destructive">
+                    <Button type="button" variant="ghost" size="icon-sm" aria-label={`Remove ${item.registryUrl}`} disabled={mutations.remove.isPending && removingId === item.id} onClick={() => setRemoveTarget(item)} className="text-muted-foreground hover:text-destructive">
                       {mutations.remove.isPending && removingId === item.id ? <Spinner size={14} /> : <Trash2 className="size-3.5" />}
                     </Button>
                   </div>
@@ -229,6 +232,18 @@ export function ContainerRegistriesCard() {
           </div>
         </form>
       </Modal>
+
+      <ConfirmDialog
+        open={Boolean(removeTarget)}
+        onOpenChange={open => !open && setRemoveTarget(null)}
+        title="Remove Container Registry?"
+        description={`This will log out and remove "${removeTarget?.registryUrl}" (${removeTarget?.username}) from ${active.name}.`}
+        confirmLabel="Remove registry"
+        loading={mutations.remove.isPending}
+        onConfirm={() => {
+          if (removeTarget) return handleRemove(removeTarget)
+        }}
+      />
     </>
   )
 }
