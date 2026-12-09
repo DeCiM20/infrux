@@ -17,7 +17,6 @@ const Firewall = lazy(() => import("./pages/dynamic/firewall"))
 const NewFirewallRule = lazy(() => import("./pages/dynamic/new-firewall-rule"))
 const Logs = lazy(() => import("./pages/dynamic/logs"))
 const Terminal = lazy(() => import("./pages/dynamic/terminal"))
-const Setup = lazy(() => import("./pages/dynamic/setup"))
 const Settings = lazy(() => import("./pages/dynamic/settings"))
 const AddInstance = lazy(() => import("./pages/dynamic/add-instance"))
 
@@ -45,7 +44,6 @@ const router = createBrowserRouter(
         <Route path="firewall/new" element={<NewFirewallRule />} />
         <Route path="logs" element={<Logs />} />
         <Route path="terminal" element={<Terminal />} />
-        <Route path="setup" element={<Setup />} />
         <Route path="settings" element={<Settings />} />
         <Route path="instances/new" element={<AddInstance />} />
       </Route>

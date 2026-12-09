@@ -13,6 +13,7 @@ import { PageHeading } from "~/components/extra/page-heading"
 import { Panel } from "~/components/extra/panel"
 import { SearchInput } from "~/components/extra/search-input"
 import { Select } from "~/components/extra/select"
+import { DockerSetupGate } from "~/components/extra/setup-gate"
 import { Spinner } from "~/components/extra/spinner"
 import { Status } from "~/components/extra/status-badge"
 import { Tooltip } from "~/components/extra/tooltip"
@@ -29,6 +30,14 @@ import { ContainersLoader } from "./loader"
 type Container = RouterOutputsClient["containers"]["list"][number]
 
 export default function Containers() {
+  return (
+    <DockerSetupGate title="Containers" description="Monitor and manage the services running on your server.">
+      <ContainersContent />
+    </DockerSetupGate>
+  )
+}
+
+function ContainersContent() {
   const routerNavigate = useNavigate()
   const { cid } = useWorkspace()
   const utils = api.useUtils()

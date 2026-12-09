@@ -1,5 +1,6 @@
 import { ArrowDownToLine, Boxes, HardDrive, Package, RefreshCw, Trash2 } from "lucide-react"
 import { useState } from "react"
+import { Link } from "react-router-dom"
 import { toast } from "sonner"
 import { Menu } from "~/components/extra/action-menu"
 import { ConfirmDialog } from "~/components/extra/confirm-dialog"
@@ -12,6 +13,7 @@ import { PageHeading } from "~/components/extra/page-heading"
 import { Panel } from "~/components/extra/panel"
 import { SearchInput } from "~/components/extra/search-input"
 import { Select } from "~/components/extra/select"
+import { DockerSetupGate } from "~/components/extra/setup-gate"
 import { Spinner } from "~/components/extra/spinner"
 import { Badge } from "~/components/extra/status-badge"
 import { Button } from "~/components/ui/button"
@@ -24,7 +26,15 @@ import { ImagesLoader } from "./loader"
 type ImageItem = RouterOutputsClient["images"]["list"][number]
 
 export default function Images() {
-  const { cid } = useWorkspace()
+  return (
+    <DockerSetupGate title="Images" description="Manage Docker images cached on this host.">
+      <ImagesContent />
+    </DockerSetupGate>
+  )
+}
+
+function ImagesContent() {
+  const { active, cid } = useWorkspace()
   const utils = api.useUtils()
 
   const { data: images, isLoading, isFetching, isError, error } = api.images.list.useQuery({ cid }, { retry: false })
@@ -201,6 +211,15 @@ export default function Images() {
           <Field label="Tag">
             <Input value={tag} onChange={e => setTag(e.target.value)} />
           </Field>
+          {(active.registries ?? []).length === 0 && (
+            <p className="text-xs text-muted-foreground">
+              Need to pull from a private registry?{" "}
+              <Link to="/settings" className="text-primary underline underline-offset-4">
+                Connect a registry in Settings
+              </Link>
+              .
+            </p>
+          )}
           <div className="flex justify-end gap-2">
             <Button type="button" variant="secondary" onClick={() => setPullOpen(false)}>
               Cancel

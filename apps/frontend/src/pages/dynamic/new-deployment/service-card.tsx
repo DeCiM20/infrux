@@ -1,5 +1,6 @@
 import { ChevronDown, ChevronUp, GitBranch, Globe, HardDrive, Network, Plug, Plus, SlidersHorizontal, Tag, Trash2 } from "lucide-react"
 import { useEffect, useState } from "react"
+import { Link } from "react-router-dom"
 import { Field } from "~/components/extra/field"
 import { Select } from "~/components/extra/select"
 import { Button } from "~/components/ui/button"
@@ -122,8 +123,16 @@ export function ServiceCard({ service, index, canRemove, otherServices, availabl
             )}
 
             <div className="grid items-start gap-4 sm:grid-cols-3">
-              <Field label="Registry host" hint={configuredRegistries.length > 0 ? `Configured: ${configuredRegistries.join(", ")}` : "Optional base registry URL"}>
+              <Field label="Registry host" hint={configuredRegistries.length > 0 ? `Configured: ${configuredRegistries.join(", ")}` : undefined}>
                 <Input className="font-mono text-xs" placeholder="ghcr.io" value={service.registryUrl} onChange={e => update("registryUrl", e.target.value)} />
+                {configuredRegistries.length === 0 && (
+                  <p className="text-xs text-muted-foreground">
+                    Optional base URL.{" "}
+                    <Link to="/settings" className="text-primary underline underline-offset-4">
+                      Connect a registry
+                    </Link>
+                  </p>
+                )}
               </Field>
               <Field required label="Image path" error={errors.imagePath}>
                 <Input className="font-mono text-xs" placeholder="org/app" value={service.imagePath} onChange={e => update("imagePath", e.target.value)} />
@@ -209,72 +218,14 @@ export function ServiceCard({ service, index, canRemove, otherServices, availabl
                   return (
                     <div key={p.id} className="grid gap-1">
                       <div className="grid items-center gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_100px_auto_36px]">
-                        <Input
-                          type="number"
-                          min={1}
-                          max={65535}
-                          aria-invalid={Boolean(err)}
-                          className="font-mono text-xs"
-                          placeholder="Host port (5432)"
-                          value={p.hostPort}
-                          onChange={e =>
-                            update(
-                              "ports",
-                              service.ports.map(item => (item.id === p.id ? { ...item, hostPort: e.target.value } : item)),
-                            )
-                          }
-                        />
-                        <Input
-                          type="number"
-                          min={1}
-                          max={65535}
-                          aria-invalid={Boolean(err)}
-                          className="font-mono text-xs"
-                          placeholder="Container port (5432)"
-                          value={p.containerPort}
-                          onChange={e =>
-                            update(
-                              "ports",
-                              service.ports.map(item => (item.id === p.id ? { ...item, containerPort: e.target.value } : item)),
-                            )
-                          }
-                        />
-                        <Select
-                          label="Protocol"
-                          value={p.protocol}
-                          onChange={val =>
-                            update(
-                              "ports",
-                              service.ports.map(item => (item.id === p.id ? { ...item, protocol: val as PortProtocol } : item)),
-                            )
-                          }
-                          options={PROTOCOL_OPTIONS}
-                        />
+                        <Input type="number" min={1} max={65535} aria-invalid={Boolean(err)} className="font-mono text-xs" placeholder="Host port (5432)" value={p.hostPort} onChange={e => update("ports", service.ports.map(item => (item.id === p.id ? { ...item, hostPort: e.target.value } : item)) ) } />
+                        <Input type="number" min={1} max={65535} aria-invalid={Boolean(err)} className="font-mono text-xs" placeholder="Container port (5432)" value={p.containerPort} onChange={e => update("ports", service.ports.map(item => (item.id === p.id ? { ...item, containerPort: e.target.value } : item)) ) } />
+                        <Select label="Protocol" value={p.protocol} onChange={val => update("ports", service.ports.map(item => (item.id === p.id ? { ...item, protocol: val as PortProtocol } : item)) )} options={PROTOCOL_OPTIONS}/>
                         <Label className="flex items-center gap-2 px-1 font-mono text-xs whitespace-nowrap">
-                          <Checkbox
-                            checked={p.localhostOnly}
-                            onCheckedChange={v =>
-                              update(
-                                "ports",
-                                service.ports.map(item => (item.id === p.id ? { ...item, localhostOnly: Boolean(v) } : item)),
-                              )
-                            }
-                          />
+                          <Checkbox checked={p.localhostOnly} onCheckedChange={v => update("ports", service.ports.map(item => (item.id === p.id ? { ...item, localhostOnly: Boolean(v) } : item)) )} />
                           127.0.0.1
                         </Label>
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon-sm"
-                          aria-label="Remove port"
-                          onClick={() =>
-                            update(
-                              "ports",
-                              service.ports.filter(item => item.id !== p.id),
-                            )
-                          }
-                          className="text-muted-foreground hover:text-destructive"
-                        >
+                        <Button type="button" variant="ghost" size="icon-sm" aria-label="Remove port" onClick={() => update("ports", service.ports.filter(item => item.id !== p.id)) } className="text-muted-foreground hover:text-destructive">
                           <Trash2 className="size-3.5" />
                         </Button>
                       </div>
@@ -326,20 +277,7 @@ export function ServiceCard({ service, index, canRemove, otherServices, availabl
                           <Checkbox checked={Boolean(dep)} onCheckedChange={v => toggleDependency(other.id, Boolean(v))} />
                           {other.identifier || "unnamed"}
                         </Label>
-                        {dep && (
-                          <Select
-                            className="w-44"
-                            label="Dependency condition"
-                            value={dep.condition}
-                            onChange={val =>
-                              update(
-                                "dependsOn",
-                                service.dependsOn.map(d => (d.serviceId === other.id ? { ...d, condition: val as DependencyCondition } : d)),
-                              )
-                            }
-                            options={DEPENDENCY_CONDITION_OPTIONS}
-                          />
-                        )}
+                        {dep && <Select className="w-44" label="Dependency condition" value={dep.condition} onChange={val => update("dependsOn", service.dependsOn.map(d => (d.serviceId === other.id ? { ...d, condition: val as DependencyCondition } : d))) } options={DEPENDENCY_CONDITION_OPTIONS} /> }
                       </div>
                     )
                   })}
@@ -371,54 +309,10 @@ export function ServiceCard({ service, index, canRemove, otherServices, availabl
                   return (
                     <div key={vol.id} className="grid gap-1">
                       <div className="grid items-center gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto_36px]">
-                        <Input
-                          aria-invalid={Boolean(err)}
-                          className="font-mono text-xs"
-                          placeholder="Host path or volume name"
-                          value={vol.source}
-                          onChange={e =>
-                            update(
-                              "volumes",
-                              service.volumes.map(v => (v.id === vol.id ? { ...v, source: e.target.value } : v)),
-                            )
-                          }
-                        />
-                        <Input
-                          aria-invalid={Boolean(err)}
-                          className="font-mono text-xs"
-                          placeholder="Container path (/app/data)"
-                          value={vol.target}
-                          onChange={e =>
-                            update(
-                              "volumes",
-                              service.volumes.map(v => (v.id === vol.id ? { ...v, target: e.target.value } : v)),
-                            )
-                          }
-                        />
-                        <Select
-                          label="Volume permissions"
-                          value={vol.permission}
-                          onChange={val =>
-                            update(
-                              "volumes",
-                              service.volumes.map(v => (v.id === vol.id ? { ...v, permission: val as VolumePermission } : v)),
-                            )
-                          }
-                          options={PERMISSION_OPTIONS}
-                        />
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon-sm"
-                          aria-label="Remove volume"
-                          onClick={() =>
-                            update(
-                              "volumes",
-                              service.volumes.filter(v => v.id !== vol.id),
-                            )
-                          }
-                          className="text-muted-foreground hover:text-destructive"
-                        >
+                        <Input aria-invalid={Boolean(err)} className="font-mono text-xs" placeholder="Host path or volume name" value={vol.source} onChange={e => update("volumes", service.volumes.map(v => (v.id === vol.id ? { ...v, source: e.target.value } : v))) } />
+                        <Input aria-invalid={Boolean(err)} className="font-mono text-xs" placeholder="Container path (/app/data)" value={vol.target} onChange={e => update("volumes", service.volumes.map(v => (v.id === vol.id ? { ...v, target: e.target.value } : v))) } />
+                        <Select label="Volume permissions" value={vol.permission} onChange={val => update("volumes", service.volumes.map(v => (v.id === vol.id ? { ...v, permission: val as VolumePermission } : v))) } options={PERMISSION_OPTIONS} />
+                        <Button type="button" variant="ghost" size="icon-sm" aria-label="Remove volume" onClick={() => update("volumes", service.volumes.filter(v => v.id !== vol.id)) } className="text-muted-foreground hover:text-destructive">
                           <Trash2 className="size-3.5" />
                         </Button>
                       </div>
@@ -453,42 +347,9 @@ export function ServiceCard({ service, index, canRemove, otherServices, availabl
                   return (
                     <div key={lbl.id} className="grid gap-1">
                       <div className="grid items-center gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_36px]">
-                        <Input
-                          aria-invalid={Boolean(err)}
-                          className="font-mono text-xs"
-                          placeholder="com.example.key"
-                          value={lbl.key}
-                          onChange={e =>
-                            update(
-                              "customLabels",
-                              service.customLabels.map(l => (l.id === lbl.id ? { ...l, key: e.target.value } : l)),
-                            )
-                          }
-                        />
-                        <Input
-                          className="font-mono text-xs"
-                          placeholder="value"
-                          value={lbl.value}
-                          onChange={e =>
-                            update(
-                              "customLabels",
-                              service.customLabels.map(l => (l.id === lbl.id ? { ...l, value: e.target.value } : l)),
-                            )
-                          }
-                        />
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon-sm"
-                          aria-label="Remove label"
-                          onClick={() =>
-                            update(
-                              "customLabels",
-                              service.customLabels.filter(l => l.id !== lbl.id),
-                            )
-                          }
-                          className="text-muted-foreground hover:text-destructive"
-                        >
+                        <Input aria-invalid={Boolean(err)} className="font-mono text-xs" placeholder="com.example.key" value={lbl.key} onChange={e => update("customLabels", service.customLabels.map(l => (l.id === lbl.id ? { ...l, key: e.target.value } : l))) } />
+                        <Input className="font-mono text-xs" placeholder="value" value={lbl.value} onChange={e => update("customLabels", service.customLabels.map(l => (l.id === lbl.id ? { ...l, value: e.target.value } : l))) } />
+                        <Button type="button" variant="ghost" size="icon-sm" aria-label="Remove label" onClick={() => update("customLabels", service.customLabels.filter(l => l.id !== lbl.id)) } className="text-muted-foreground hover:text-destructive">
                           <Trash2 className="size-3.5" />
                         </Button>
                       </div>

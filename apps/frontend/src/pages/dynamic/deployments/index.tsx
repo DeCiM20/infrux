@@ -10,6 +10,7 @@ import { PageHeading } from "~/components/extra/page-heading"
 import { Panel } from "~/components/extra/panel"
 import { SearchInput } from "~/components/extra/search-input"
 import { Select } from "~/components/extra/select"
+import { DockerSetupGate, TraefikSetupBanner } from "~/components/extra/setup-gate"
 import { Spinner } from "~/components/extra/spinner"
 import { Badge, Status } from "~/components/extra/status-badge"
 import { Button } from "~/components/ui/button"
@@ -44,6 +45,14 @@ function StatusIcon({ status }: { status: "In progress" | "Success" | "Failed" }
 }
 
 export default function Deployments() {
+  return (
+    <DockerSetupGate title="Deployments" description="Trigger and track Compose deployments on this server.">
+      <DeploymentsContent />
+    </DockerSetupGate>
+  )
+}
+
+function DeploymentsContent() {
   const navigate = useNavigate()
   const { cid } = useWorkspace()
   const utils = api.useUtils()
@@ -106,6 +115,8 @@ export default function Deployments() {
           New deployment
         </Button>
       </PageHeading>
+
+      <TraefikSetupBanner />
 
       <Panel>
         <div className="flex flex-wrap items-center justify-between gap-3 pb-4">

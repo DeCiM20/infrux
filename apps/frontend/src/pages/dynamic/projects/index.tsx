@@ -9,6 +9,7 @@ import { ContainerIcon } from "~/components/extra/icons"
 import { PageHeading } from "~/components/extra/page-heading"
 import { Panel } from "~/components/extra/panel"
 import { SearchInput } from "~/components/extra/search-input"
+import { DockerSetupGate } from "~/components/extra/setup-gate"
 import { Status } from "~/components/extra/status-badge"
 import { Button } from "~/components/ui/button"
 import { Card, CardContent, CardHeader } from "~/components/ui/card"
@@ -22,6 +23,14 @@ import { ProjectsLoader } from "./loader"
 type ProjectItem = RouterOutputsClient["projects"]["list"][number]
 
 export default function Projects() {
+  return (
+    <DockerSetupGate title="Projects" description="Manage Docker Compose stacks registered on this server.">
+      <ProjectsContent />
+    </DockerSetupGate>
+  )
+}
+
+function ProjectsContent() {
   const { cid } = useWorkspace()
   const utils = api.useUtils()
 
