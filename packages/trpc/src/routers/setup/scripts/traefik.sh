@@ -2,6 +2,12 @@ set -e
 APPS_DIR="${1:-/srv/apps}"
 ACME_EMAIL="$2"
 TRAEFIK_DIR="$APPS_DIR/traefik"
+SUDO=""
+if [ "$(id -u)" -ne 0 ]; then SUDO="sudo -n"; fi
+DOCKER="docker"
+if ! docker info >/dev/null 2>&1 && [ -n "$SUDO" ]; then
+  DOCKER="$SUDO docker"
+fi
 
 if [ -z "$ACME_EMAIL" ]; then
   echo "Error: ACME email is required." >&2
@@ -9,9 +15,9 @@ if [ -z "$ACME_EMAIL" ]; then
 fi
 
 for net in web internal; do
-  if ! docker network ls --format '{{.Name}}' | grep -qx "$net"; then
+  if ! $DOCKER network ls --format '{{.Name}}' | grep -qx "$net"; then
     echo "Creating docker network: $net..."
-    docker network create "$net"
+    $DOCKER network create "$net"
   else
     echo "Docker network '$net' already exists."
   fi
@@ -67,5 +73,5 @@ networks:
 EOF
 
 cd "$TRAEFIK_DIR"
-docker compose up -d
+$DOCKER compose up -d
 echo "Traefik is up and running."

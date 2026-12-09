@@ -1,7 +1,11 @@
 APPS_DIR="${1:-/srv/apps}"
-export PATH="$PATH:/usr/sbin:/sbin"
+export PATH="$PATH:/usr/local/sbin:/usr/local/bin:/usr/sbin:/sbin"
 SUDO=""
 if [ "$(id -u)" -ne 0 ]; then SUDO="sudo -n"; fi
+DOCKER="docker"
+if command -v docker >/dev/null 2>&1 && ! docker info >/dev/null 2>&1 && [ -n "$SUDO" ]; then
+  DOCKER="$SUDO docker"
+fi
 
 docker_installed=false
 docker_version=""
@@ -33,7 +37,7 @@ fi
 
 traefik_running=false
 if command -v docker >/dev/null 2>&1; then
-  if docker ps --format '{{.Names}}' 2>/dev/null | grep -qx "traefik"; then
+  if $DOCKER ps --format '{{.Names}}' 2>/dev/null | grep -qx "traefik"; then
     traefik_running=true
   fi
 fi

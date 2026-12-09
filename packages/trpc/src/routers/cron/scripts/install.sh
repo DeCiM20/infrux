@@ -1,4 +1,5 @@
 set -e
+export PATH="$PATH:/usr/local/sbin:/usr/local/bin:/usr/sbin:/sbin"
 SUDO=""
 if [ "$(id -u)" -ne 0 ]; then SUDO="sudo -n"; fi
 export DEBIAN_FRONTEND=noninteractive
@@ -10,8 +11,12 @@ if ! command -v crontab >/dev/null 2>&1; then
     $SUDO dnf install -y cronie
   elif command -v yum >/dev/null 2>&1; then
     $SUDO yum install -y cronie
+  elif command -v pacman >/dev/null 2>&1; then
+    $SUDO pacman -Sy --noconfirm --needed cronie
   elif command -v apk >/dev/null 2>&1; then
     $SUDO apk add --no-cache dcron
+  elif command -v zypper >/dev/null 2>&1; then
+    $SUDO zypper --non-interactive install cron
   else
     echo "Unsupported package manager" >&2
     exit 1

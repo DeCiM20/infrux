@@ -43,7 +43,7 @@ function execScriptCommand(script: string, args: (string | number)[] = []): stri
 }
 
 function sudoPrefix(): string {
-  return 'SUDO=""; if [ "$(id -u)" -ne 0 ]; then SUDO="sudo -n"; fi'
+  return 'export PATH="$PATH:/usr/local/sbin:/usr/local/bin:/usr/sbin:/sbin"; SUDO=""; if [ "$(id -u)" -ne 0 ]; then SUDO="sudo -n"; fi'
 }
 
 function cacheKey(cid: string): string {
