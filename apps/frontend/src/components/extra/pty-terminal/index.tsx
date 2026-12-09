@@ -46,6 +46,42 @@ function PtyTerminalSession({ cid, containerId, heightClass = "h-[520px]", onCom
     term.open(container)
     fitAddon.fit()
 
+    term.attachCustomKeyEventHandler(event => {
+      if (event.type !== "keydown") return true
+
+      const isMod = event.ctrlKey || event.metaKey
+      if (!isMod) return true
+
+      const key = event.key.toLowerCase()
+      if (key === "c" && (term.hasSelection() || event.shiftKey)) {
+        const selection = term.getSelection()
+        if (selection) void navigator.clipboard?.writeText(selection)
+        return false
+      }
+
+      if (key === "v") return false
+
+      return true
+    })
+
+    term.attachCustomKeyEventHandler(event => {
+      if (event.type !== "keydown") return true
+
+      const isMod = event.ctrlKey || event.metaKey
+      if (!isMod) return true
+
+      const key = event.key.toLowerCase()
+      if (key === "c" && (term.hasSelection() || event.shiftKey)) {
+        const selection = term.getSelection()
+        if (selection) void navigator.clipboard?.writeText(selection)
+        return false
+      }
+
+      if (key === "v") return false
+
+      return true
+    })
+
     const ws = new WebSocket(getWsUrl(cid, term.cols, term.rows, containerId))
     wsRef.current = ws
 
