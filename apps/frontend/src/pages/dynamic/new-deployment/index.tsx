@@ -18,6 +18,7 @@ import { useWorkspace } from "~/context/workspace"
 import { api } from "~/lib/trpc"
 import { generateComposeYaml, generateEnvFileContent } from "./compose-preview"
 import { ServiceCard } from "./service-card"
+import { ServiceListPanel } from "./service-list-panel"
 import { createNetwork, createService, type NetworkConfig, type ServiceConfig } from "./types"
 import { validateDeployment } from "./validation"
 
@@ -35,6 +36,7 @@ export default function NewDeployment() {
   const [projectName, setProjectName] = useState("")
   const [networks, setNetworks] = useState<NetworkConfig[]>([])
   const [services, setServices] = useState<ServiceConfig[]>(() => [createService(defaultRegistry, 1)])
+  const [activeServiceId, setActiveServiceId] = useState<string>(() => services[0]?.id ?? "")
   const [previewOpen, setPreviewOpen] = useState(false)
   const [submitted, setSubmitted] = useState(false)
 
@@ -78,15 +80,14 @@ export default function NewDeployment() {
 
   function toggleServerNetwork(name: string) {
     const exists = networks.some(n => n.name.trim() === name)
-    if (exists) {
-      setNetworks(prev => prev.filter(n => n.name.trim() !== name))
-    } else {
-      setNetworks(prev => [...prev, createNetwork(name, true)])
-    }
+    if (exists) setNetworks(prev => prev.filter(n => n.name.trim() !== name))
+    else setNetworks(prev => [...prev, createNetwork(name, true)])
   }
 
   function handleAddService() {
-    setServices(prev => [...prev, createService(defaultRegistry, prev.length + 1)])
+    const next = createService(defaultRegistry, services.length + 1)
+    setServices(prev => [...prev, next])
+    setActiveServiceId(next.id)
   }
 
   function handleUpdateService(id: string, next: ServiceConfig) {
@@ -94,7 +95,9 @@ export default function NewDeployment() {
   }
 
   function handleRemoveService(id: string) {
-    setServices(prev => prev.filter(svc => svc.id !== id))
+    const remaining = services.filter(svc => svc.id !== id)
+    setServices(remaining)
+    if (activeServiceId === id) setActiveServiceId(remaining[0]?.id ?? "")
   }
 
   function handleAddNetwork() {
@@ -215,23 +218,18 @@ export default function NewDeployment() {
           </CardContent>
         </Card>
 
-        <div className="grid gap-4">
-          <div className="flex items-center justify-between">
-            <div>
-              <h2 className="text-sm font-semibold text-foreground">Services</h2>
-              <p className="text-xs text-muted-foreground">Add one or more containers for this Compose stack.</p>
-            </div>
-            <Button type="button" variant="outline" size="sm" onClick={handleAddService}>
-              <Plus className="size-3.5" />
-              Add service
-            </Button>
-          </div>
+        <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_300px] lg:items-start">
+          {(() => {
+            const activeIndex = Math.max(
+              0,
+              services.findIndex(s => s.id === activeServiceId),
+            )
+            const activeService = services[activeIndex] ?? services[0]
+            if (!activeService) return null
+            return <ServiceCard key={activeService.id} service={activeService} index={activeIndex} canRemove={services.length > 1} otherServices={services.filter(s => s.id !== activeService.id).map(s => ({ id: s.id, identifier: s.identifier }))} availableNetworks={networks} configuredRegistries={configuredRegistries} errors={activeErrors?.services[activeService.id]} onChange={next => handleUpdateService(activeService.id, next)} onRemove={() => handleRemoveService(activeService.id)} />
+          })()}
 
-          <div className="grid gap-4">
-            {services.map((service, index) => (
-              <ServiceCard key={service.id} service={service} index={index} canRemove={services.length > 1} otherServices={services.filter(s => s.id !== service.id).map(s => ({ id: s.id, identifier: s.identifier }))} availableNetworks={networks} configuredRegistries={configuredRegistries} errors={activeErrors?.services[service.id]} onChange={next => handleUpdateService(service.id, next)} onRemove={() => handleRemoveService(service.id)} />
-            ))}
-          </div>
+          <ServiceListPanel services={services} activeServiceId={services.some(s => s.id === activeServiceId) ? activeServiceId : (services[0]?.id ?? "")} serviceErrors={activeErrors?.services} onSelect={setActiveServiceId} onAdd={handleAddService} onRemove={handleRemoveService} />
         </div>
 
         <div className="flex items-center justify-end gap-3 border-t pt-4">

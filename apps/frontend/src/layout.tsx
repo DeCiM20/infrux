@@ -28,7 +28,7 @@ function LayoutShell() {
   }
 
   return (
-    <SidebarProvider>
+    <SidebarProvider open={true}>
       <AppSidebar />
       <SidebarInset>
         <TopBar />

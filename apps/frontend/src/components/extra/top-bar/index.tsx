@@ -14,8 +14,8 @@ export function TopBar() {
   return (
     <header className="flex h-16 shrink-0 items-center justify-between border-b bg-background px-4">
       <div className="flex items-center gap-2 text-xs">
-        <SidebarTrigger />
-        <Separator orientation="vertical" className="h-4" />
+        <SidebarTrigger className="md:hidden" />
+        <Separator orientation="vertical" className="h-4 md:hidden" />
         <span className="text-muted-foreground">{active.name}</span>
         <span className="text-muted-foreground">/</span>
         <span className="font-medium">{activePage}</span>

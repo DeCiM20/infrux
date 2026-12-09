@@ -1,1 +1,1 @@
-export { EnvEditor } from "~/components/extra/env-editor"
+export { EnvEditor } from '~/components/extra/env-editor'

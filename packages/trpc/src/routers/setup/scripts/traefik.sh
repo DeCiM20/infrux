@@ -2,6 +2,7 @@ set -e
 APPS_DIR="${1:-/srv/apps}"
 ACME_EMAIL="$2"
 TRAEFIK_DIR="$APPS_DIR/traefik"
+export PATH="$PATH:/usr/local/sbin:/usr/local/bin:/usr/sbin:/sbin"
 SUDO=""
 if [ "$(id -u)" -ne 0 ]; then SUDO="sudo -n"; fi
 DOCKER="docker"
@@ -71,6 +72,10 @@ networks:
   web:
     external: true
 EOF
+
+echo "Allowing HTTP (80) and HTTPS (443) in UFW..."
+$SUDO ufw allow 80/tcp comment "HTTP"
+$SUDO ufw allow 443/tcp comment "HTTPS"
 
 cd "$TRAEFIK_DIR"
 $DOCKER compose up -d

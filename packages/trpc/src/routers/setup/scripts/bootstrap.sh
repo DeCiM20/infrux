@@ -9,28 +9,32 @@ ARCH="$(uname -m)"
 
 echo "Detected OS: $(uname -s) ($ARCH)"
 
-if command -v apt-get >/dev/null 2>&1; then
-  echo "Installing essential tools via apt-get..."
-  $SUDO apt-get update -y
-  $SUDO apt-get install -y curl git jq gettext-base
-elif command -v dnf >/dev/null 2>&1; then
-  echo "Installing essential tools via dnf..."
-  $SUDO dnf install -y curl git jq gettext
-elif command -v yum >/dev/null 2>&1; then
-  echo "Installing essential tools via yum..."
-  $SUDO yum install -y curl git jq gettext
-elif command -v pacman >/dev/null 2>&1; then
-  echo "Installing essential tools via pacman..."
-  $SUDO pacman -Sy --noconfirm --needed curl git jq gettext
-elif command -v apk >/dev/null 2>&1; then
-  echo "Installing essential tools via apk..."
-  $SUDO apk add --no-cache curl git jq gettext
-elif command -v zypper >/dev/null 2>&1; then
-  echo "Installing essential tools via zypper..."
-  $SUDO zypper --non-interactive install curl git jq gettext-runtime
+if ! command -v curl >/dev/null 2>&1 || ! command -v git >/dev/null 2>&1 || ! command -v jq >/dev/null 2>&1 || ! command -v envsubst >/dev/null 2>&1; then
+  if command -v apt-get >/dev/null 2>&1; then
+    echo "Installing essential tools via apt-get..."
+    $SUDO apt-get update -y
+    $SUDO apt-get install -y curl git jq gettext-base
+  elif command -v dnf >/dev/null 2>&1; then
+    echo "Installing essential tools via dnf..."
+    $SUDO dnf install -y curl git jq gettext
+  elif command -v yum >/dev/null 2>&1; then
+    echo "Installing essential tools via yum..."
+    $SUDO yum install -y curl git jq gettext
+  elif command -v pacman >/dev/null 2>&1; then
+    echo "Installing essential tools via pacman..."
+    $SUDO pacman -Sy --noconfirm --needed curl git jq gettext
+  elif command -v apk >/dev/null 2>&1; then
+    echo "Installing essential tools via apk..."
+    $SUDO apk add --no-cache curl git jq gettext
+  elif command -v zypper >/dev/null 2>&1; then
+    echo "Installing essential tools via zypper..."
+    $SUDO zypper --non-interactive install curl git jq gettext-runtime
+  else
+    echo "Unsupported package manager. Please install curl, git, jq, and envsubst manually." >&2
+    exit 1
+  fi
 else
-  echo "Unsupported package manager. Please install curl, git, jq, and envsubst manually." >&2
-  exit 1
+  echo "Essential tools already installed."
 fi
 
 if ! command -v docker >/dev/null 2>&1; then
@@ -90,6 +94,36 @@ fi
 echo "Creating base application directory at $APPS_DIR..."
 $SUDO mkdir -p "$APPS_DIR"
 $SUDO chown -R "$TARGET_USER":"$TARGET_USER" "$APPS_DIR"
+
+TARGET_HOME="$(getent passwd "$TARGET_USER" 2>/dev/null | cut -d: -f6 || true)"
+TARGET_HOME="${TARGET_HOME:-$HOME}"
+if [ -n "$TARGET_HOME" ] && [ -d "$TARGET_HOME" ]; then
+  echo "Setting default shell directory to $APPS_DIR for $TARGET_USER..."
+  for rc in "$TARGET_HOME/.profile" "$TARGET_HOME/.bashrc" "$TARGET_HOME/.bash_profile" "$TARGET_HOME/.zshrc"; do
+    case "$rc" in
+      *"/.bash_profile"|*"/.zshrc")
+        [ -f "$rc" ] || continue
+        ;;
+    esac
+    $SUDO touch "$rc"
+    tmp_rc="$(mktemp)"
+    awk '
+      /^# >>> infrux-default-dir >>>$/ { skip=1; next }
+      /^# <<< infrux-default-dir <<<$/ { skip=0; next }
+      !skip { print }
+    ' "$rc" > "$tmp_rc"
+    cat >> "$tmp_rc" <<EOF
+# >>> infrux-default-dir >>>
+case \$- in
+  *i*) [ "\$PWD" = "\$HOME" ] && [ -d "$APPS_DIR" ] && cd "$APPS_DIR" ;;
+esac
+# <<< infrux-default-dir <<<
+EOF
+    $SUDO cp "$tmp_rc" "$rc"
+    rm -f "$tmp_rc"
+    $SUDO chown "$TARGET_USER":"$TARGET_USER" "$rc" 2>/dev/null || true
+  done
+fi
 
 echo "Verifying Docker & Compose..."
 $SUDO docker --version

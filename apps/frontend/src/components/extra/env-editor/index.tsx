@@ -85,7 +85,9 @@ export function EnvEditor({ envFile, envVars, errors, onChange }: { envFile: str
     <div className="grid gap-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2 text-xs font-medium text-foreground">
-          <FileText className="size-3.5 text-muted-foreground" />
+          <div className="flex items-center justify-center size-8 bg-secondary rounded-sm ">
+            <FileText className="size-3.5 text-muted-foreground" />
+          </div>
           Environment variables
           <span className="font-mono text-[11px] font-normal text-muted-foreground">({envFile.trim() || ".env"})</span>
         </div>

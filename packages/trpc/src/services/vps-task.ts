@@ -58,7 +58,7 @@ export async function startVpsTask(cid: string, taskKey: string, script: string,
 
   const scriptB64 = Buffer.from(script, "utf8").toString("base64")
   const quotedArgs = args.map(a => shellEscape(String(a))).join(" ")
-  const argClause = quotedArgs ? ` -- ${quotedArgs}` : ""
+  const argClause = quotedArgs ? ` ${quotedArgs}` : ""
 
   const cmd = `sh -s -- ${shellEscape(taskKey)} ${shellEscape(scriptB64)} ${shellEscape(argClause)} <<'INFRUX_EOF'\n${START_SCRIPT}\nINFRUX_EOF`
   const res = await ssh.exec(cid, cmd)

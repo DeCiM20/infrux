@@ -1,5 +1,6 @@
-import { ChevronDown, ChevronRight, FolderClosed, Play, Plus, RefreshCw, RotateCw, Square, Trash2 } from "lucide-react"
+import { ChevronDown, ChevronRight, FolderClosed, Play, RefreshCw, Rocket, RotateCw, Square, Trash2 } from "lucide-react"
 import { useState } from "react"
+import { useNavigate } from "react-router-dom"
 import { toast } from "sonner"
 import { Menu } from "~/components/extra/action-menu"
 import { ConfirmDialog } from "~/components/extra/confirm-dialog"
@@ -15,7 +16,6 @@ import { Button } from "~/components/ui/button"
 import { Card, CardContent, CardHeader } from "~/components/ui/card"
 import { useWorkspace } from "~/context/workspace"
 import { api, type RouterOutputsClient } from "~/lib/trpc"
-import { CreateProjectModal } from "./components/create-project-modal"
 import { FileEditorModal } from "./components/file-editor-modal"
 import { ProjectExpanded } from "./components/project-expanded"
 import { ProjectsLoader } from "./loader"
@@ -31,6 +31,7 @@ export default function Projects() {
 }
 
 function ProjectsContent() {
+  const navigate = useNavigate()
   const { cid } = useWorkspace()
   const utils = api.useUtils()
 
@@ -40,7 +41,6 @@ function ProjectsContent() {
 
   const [query, setQuery] = useState("")
   const [expanded, setExpanded] = useState<string[]>([])
-  const [createOpen, setCreateOpen] = useState(false)
   const [editing, setEditing] = useState<{ name: string; path: string } | null>(null)
   const [downTarget, setDownTarget] = useState<ProjectItem | null>(null)
 
@@ -89,10 +89,6 @@ function ProjectsContent() {
           <RefreshCw size={14} className={isFetching ? "animate-spin" : ""} />
           Refresh
         </Button>
-        <Button variant="default" onClick={() => setCreateOpen(true)}>
-          <Plus size={15} />
-          New project
-        </Button>
       </PageHeading>
 
       <Panel>
@@ -104,11 +100,11 @@ function ProjectsContent() {
           <Empty
             icon={<FolderClosed size={18} />}
             title="No projects found"
-            description="No project directories found on this server."
+            description="No project directories found on this server. Create a new deployment to set up a project."
             action={
-              <Button variant="default" onClick={() => setCreateOpen(true)}>
-                <Plus size={14} />
-                New project
+              <Button variant="default" onClick={() => navigate("/deployments/new")}>
+                <Rocket size={14} />
+                New deployment
               </Button>
             }
           />
@@ -156,8 +152,6 @@ function ProjectsContent() {
           </div>
         )}
       </Panel>
-
-      <CreateProjectModal cid={cid} open={createOpen} onOpenChange={setCreateOpen} onCreated={() => refreshList(true)} />
 
       <FileEditorModal cid={cid} target={editing} onClose={() => setEditing(null)} />
 

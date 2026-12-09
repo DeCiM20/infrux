@@ -329,7 +329,7 @@ export default function FirewallPage() {
                     </div>
                   </TableCell>
                   <TableCell>
-                    <StatusBadge tone={ACTION_TONE[rule.action]}>{rule.action}</StatusBadge>
+                    <StatusBadge className="text-[10px] font-semibold" tone={ACTION_TONE[rule.action]}>{rule.action}</StatusBadge>
                   </TableCell>
                   <TableCell>
                     <Badge variant="secondary" className="font-mono text-[10px]">
