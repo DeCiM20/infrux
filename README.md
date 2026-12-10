@@ -7,7 +7,7 @@ Infrux is a self-hosted, local-first Docker & VPS control plane. It connects to 
 ## Features
 
 - **Multi-Server Workspace:** Connect and switch between multiple VPS instances, edit connection details, test SSH reachability with latency reporting, and disconnect/remove servers.
-- **Live Infrastructure Overview:** Monitor remote CPU, Memory, Disk, Network I/O, kernel, architecture, and uptime (via `/proc` & `df` over SSH, cached in Redis).
+- **Live Infrastructure Overview:** Monitor remote CPU (usage, vCPU cores, and `1m`/`5m`/`15m` load averages), Memory & Swap, Disk, and Network I/O (inbound/outbound rates and totals) with Redis-backed trend sparklines, OS/hostname/kernel/uptime metadata, computed stack readiness (`Docker`, `Traefik`, `UFW`, `Registry`), top running containers, recent deployment history, and a security/automation snapshot (Firewall, Cron jobs, and listening ports).
 - **One-Click Server Setup:**
   - **Core Bootstrap:** Installs Docker & essential tools and prepares your remote `appsDir` (default `/srv/apps`, persisted per server on setup).
   - **UFW Firewall:** Denies incoming traffic by default and allows SSH, HTTP (`80`), and HTTPS (`443`).
@@ -68,7 +68,7 @@ Infrux uses **no external SQL database**. All persistent state lives on the file
 | `DATA_DIR/deployments/<cid>.json` | Up to 100 latest deployment records per server | Stores status, trigger, duration, bounded output (16 KB), and `compose.yaml` snapshot for rollbacks |
 
 **Redis (`REDIS_URL`)** is used strictly for ephemeral data:
-- Cached metrics (`300s` TTL + `600s` previous-sample baseline for CPU/network delta calculations)
+- Cached metrics (`300s` TTL, `600s` previous-sample baseline for CPU/network delta calculations, and `24h` bounded 36-point history ring buffer for Overview sparklines)
 - Cached Docker lists (containers, images, projects, networks)
 - Cached registry authentication status (`600s` TTL)
 - Rate-limiting counters (`120 req/min` on `/trpc`)

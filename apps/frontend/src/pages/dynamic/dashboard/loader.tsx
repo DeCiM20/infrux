@@ -27,7 +27,7 @@ export function DashboardLoader() {
           <Skeleton className="h-6 w-40 rounded-full" />
         </CardHeader>
         <CardContent className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-          {[1, 2, 3, 4].map((i) => (
+          {[1, 2, 3, 4].map(i => (
             <div key={i} className="space-y-1.5">
               <Skeleton className="h-3 w-20" />
               <Skeleton className="h-4 w-28" />
@@ -37,7 +37,7 @@ export function DashboardLoader() {
       </Card>
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        {[1, 2, 3, 4].map((i) => (
+        {[1, 2, 3, 4].map(i => (
           <Card key={i}>
             <CardContent className="space-y-3">
               <div className="flex items-center justify-between">

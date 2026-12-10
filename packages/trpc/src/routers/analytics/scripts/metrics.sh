@@ -1,9 +1,15 @@
 k=$(uname -r)
 a=$(uname -m)
+h=$(hostname -s 2>/dev/null || hostname 2>/dev/null || echo "unknown")
+o=$(awk -F= '/^PRETTY_NAME=/{gsub(/"/,"",$2); print $2; exit}' /etc/os-release 2>/dev/null || uname -s)
+o=$(printf '%s' "$o" | tr -d '\n\r' | sed 's/\\/\\\\/g; s/"/\\"/g')
+h=$(printf '%s' "$h" | tr -d '\n\r' | sed 's/\\/\\\\/g; s/"/\\"/g')
+cores=$(nproc 2>/dev/null || grep -c '^processor' /proc/cpuinfo 2>/dev/null || echo 1)
 u=$(awk '{print int($1)}' /proc/uptime)
-m=$(awk '/^MemTotal:/{t=$2*1024} /^MemAvailable:/{av=$2*1024} /^MemFree:/{f=$2*1024} END{if(!av)av=f; printf "%d %d", t, av}' /proc/meminfo)
+l=$(awk '{printf "%s %s %s", $1, $2, $3}' /proc/loadavg)
+m=$(awk '/^MemTotal:/{t=$2*1024} /^MemAvailable:/{av=$2*1024} /^MemFree:/{f=$2*1024} /^SwapTotal:/{st=$2*1024} /^SwapFree:/{sf=$2*1024} END{if(!av)av=f; printf "%.0f %.0f %.0f %.0f", t, av, st+0, sf+0}' /proc/meminfo)
 c=$(awk '/^cpu /{idle=$5+$6; tot=0; for(i=2;i<=NF;i++) tot+=$i; printf "%d %d", tot, idle; exit}' /proc/stat)
 n=$(awk -F: 'NR>2{iface=$1; gsub(/^[ \t]+|[ \t]+$/, "", iface); if(iface!="lo"){split($2, a, " "); rx+=a[1]; tx+=a[9]}} END{printf "%.0f %.0f", rx, tx}' /proc/net/dev)
 d=$(df -k -P / | awk 'NR==2{printf "%.0f %.0f %.0f %s", $2*1024, $3*1024, $4*1024, $6}')
-set -- $m $c $n $d
-printf '{"kernel":"%s","arch":"%s","uptime":%s,"memTotal":%s,"memAvail":%s,"cpuTot":%s,"cpuIdle":%s,"rx":%s,"tx":%s,"diskTot":%s,"diskUsed":%s,"diskAvail":%s,"mount":"%s"}\n' "$k" "$a" "$u" "$1" "$2" "$3" "$4" "$5" "$6" "$7" "$8" "$9" "${10}"
+set -- $l $m $c $n $d
+printf '{"kernel":"%s","arch":"%s","hostname":"%s","os":"%s","cores":%s,"uptime":%s,"load1":%s,"load5":%s,"load15":%s,"memTotal":%s,"memAvail":%s,"swapTotal":%s,"swapFree":%s,"cpuTot":%s,"cpuIdle":%s,"rx":%s,"tx":%s,"diskTot":%s,"diskUsed":%s,"diskAvail":%s,"mount":"%s"}\n' "$k" "$a" "$h" "$o" "$cores" "$u" "$1" "$2" "$3" "$4" "$5" "$6" "$7" "$8" "$9" "${10}" "${11}" "${12}" "${13}" "${14}" "${15}"

@@ -9,13 +9,23 @@ const METRICS_COMMAND = readFileSync(path.join(import.meta.dirname, "scripts", "
 
 const CACHE_TTL_SECONDS = 300 // 5 minutes
 const PREV_SAMPLE_TTL_SECONDS = 600 // 10 minutes (outlives cache TTL for delta calculations)
+const HISTORY_TTL_SECONDS = 86_400 // 24 hours
+const MAX_HISTORY_POINTS = 36
 
 interface RawMetricsPayload {
   kernel: string
   arch: string
+  hostname?: string
+  os?: string
+  cores?: number
   uptime: number
+  load1?: number
+  load5?: number
+  load15?: number
   memTotal: number
   memAvail: number
+  swapTotal?: number
+  swapFree?: number
   cpuTot: number
   cpuIdle: number
   rx: number
@@ -34,12 +44,22 @@ interface PrevSample {
   txBytes: number
 }
 
+export interface MetricHistoryPoint {
+  ts: string
+  cpu: number
+  memory: number
+  netRxBps: number
+  netTxBps: number
+}
+
 export interface SystemMetrics {
-  system: { kernel: string; arch: string; uptimeSeconds: number }
-  cpu: { usagePercent: number }
+  system: { kernel: string; arch: string; hostname: string; os: string; cores: number; uptimeSeconds: number }
+  cpu: { usagePercent: number; load1: number; load5: number; load15: number }
   memory: { totalBytes: number; usedBytes: number; availableBytes: number; usagePercent: number }
+  swap: { totalBytes: number; usedBytes: number; usagePercent: number }
   disk: { mount: string; totalBytes: number; usedBytes: number; availableBytes: number; usagePercent: number }
   network: { rxBytesPerSec: number; txBytesPerSec: number; rxTotalBytes: number; txTotalBytes: number }
+  history: MetricHistoryPoint[]
   collectedAt: string
 }
 
@@ -61,7 +81,8 @@ export const metrics = async ({ input }: { ctx: Context; input: MetricInput }): 
   const raw = JSON.parse(result.stdout.trim()) as RawMetricsPayload
   const nowMs = Date.now()
   const prevKey = `${input.cid}:prev`
-  const prev = await getEphemeralJson<PrevSample>("metrics", prevKey)
+  const historyKey = `${input.cid}:history`
+  const [prev, existingHistory] = await Promise.all([getEphemeralJson<PrevSample>("metrics", prevKey), getEphemeralJson<MetricHistoryPoint[]>("metrics", historyKey)])
 
   let cpuUsagePercent = 0
   let rxBytesPerSec = 0
@@ -79,18 +100,26 @@ export const metrics = async ({ input }: { ctx: Context; input: MetricInput }): 
     }
   }
 
-  await setEphemeralJson<PrevSample>("metrics", prevKey, { timestampMs: nowMs, cpuTotal: raw.cpuTot, cpuIdle: raw.cpuIdle, rxBytes: raw.rx, txBytes: raw.tx }, PREV_SAMPLE_TTL_SECONDS)
-
   const memUsed = Math.max(0, raw.memTotal - raw.memAvail)
+  const memPercent = pct(memUsed, raw.memTotal)
+  const swapTotal = Math.max(0, raw.swapTotal ?? 0)
+  const swapUsed = Math.max(0, swapTotal - (raw.swapFree ?? swapTotal))
+  const collectedAt = new Date(nowMs).toISOString()
+
+  const nextPoint: MetricHistoryPoint = { ts: collectedAt, cpu: cpuUsagePercent, memory: memPercent, netRxBps: rxBytesPerSec, netTxBps: txBytesPerSec }
+  const history = [...(existingHistory ?? []), nextPoint].slice(-MAX_HISTORY_POINTS)
+
   const metrics: SystemMetrics = {
-    system: { kernel: raw.kernel, arch: raw.arch, uptimeSeconds: raw.uptime },
-    cpu: { usagePercent: cpuUsagePercent },
-    memory: { totalBytes: raw.memTotal, usedBytes: memUsed, availableBytes: raw.memAvail, usagePercent: pct(memUsed, raw.memTotal) },
+    system: { kernel: raw.kernel, arch: raw.arch, hostname: raw.hostname || "unknown", os: raw.os || "Linux", cores: Math.max(1, raw.cores ?? 1), uptimeSeconds: raw.uptime },
+    cpu: { usagePercent: cpuUsagePercent, load1: Number((raw.load1 ?? 0).toFixed(2)), load5: Number((raw.load5 ?? 0).toFixed(2)), load15: Number((raw.load15 ?? 0).toFixed(2)) },
+    memory: { totalBytes: raw.memTotal, usedBytes: memUsed, availableBytes: raw.memAvail, usagePercent: memPercent },
+    swap: { totalBytes: swapTotal, usedBytes: swapUsed, usagePercent: pct(swapUsed, swapTotal) },
     disk: { mount: raw.mount, totalBytes: raw.diskTot, usedBytes: raw.diskUsed, availableBytes: raw.diskAvail, usagePercent: pct(raw.diskUsed, raw.diskTot) },
     network: { rxBytesPerSec, txBytesPerSec, rxTotalBytes: raw.rx, txTotalBytes: raw.tx },
-    collectedAt: new Date(nowMs).toISOString(),
+    history,
+    collectedAt,
   }
 
-  await setEphemeralJson("metrics", key, metrics, CACHE_TTL_SECONDS)
+  await Promise.all([setEphemeralJson<PrevSample>("metrics", prevKey, { timestampMs: nowMs, cpuTotal: raw.cpuTot, cpuIdle: raw.cpuIdle, rxBytes: raw.rx, txBytes: raw.tx }, PREV_SAMPLE_TTL_SECONDS), setEphemeralJson<MetricHistoryPoint[]>("metrics", historyKey, history, HISTORY_TTL_SECONDS), setEphemeralJson("metrics", key, metrics, CACHE_TTL_SECONDS)])
   return metrics
 }
