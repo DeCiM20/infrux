@@ -4,6 +4,11 @@ const PROJECT_NAME_RE = /^[a-z0-9][a-z0-9_-]*$/
 const IDENTIFIER_RE = /^[a-zA-Z0-9][a-zA-Z0-9._-]*$/
 const DOMAIN_RE = /^(localhost|([a-zA-Z0-9]([a-zA-Z0-9-]*[a-zA-Z0-9])?\.)+[a-zA-Z]{2,})$/
 const ENV_KEY_RE = /^[A-Za-z_][A-Za-z0-9_]*$/
+const POSITIVE_DECIMAL_RE = /^\d+(\.\d+)?$/
+
+function isPositiveDecimal(value: string): boolean {
+  return POSITIVE_DECIMAL_RE.test(value) && Number(value) > 0
+}
 
 export type ServiceValidationErrors = Record<string, string>
 
@@ -75,12 +80,27 @@ export function validateDeployment(projectName: string, networks: NetworkConfig[
     else if (seenIdentifiers.has(identifier)) pushErr("identifier", `Duplicate service identifier "${identifier}".`)
     else seenIdentifiers.add(identifier)
 
+    const isReplicated = svc.replication.enabled && svc.replication.replicas > 1
     const containerName = svc.containerName.trim()
     if (containerName) {
-      if (!IDENTIFIER_RE.test(containerName)) pushErr("containerName", "Invalid container name format.")
+      if (isReplicated) pushErr("containerName", "Container name cannot be set when replicas > 1.")
+      else if (!IDENTIFIER_RE.test(containerName)) pushErr("containerName", "Invalid container name format.")
       else if (seenContainerNames.has(containerName)) pushErr("containerName", `Duplicate container name "${containerName}".`)
       else seenContainerNames.add(containerName)
     }
+
+    if (svc.replication.enabled) {
+      if (!Number.isInteger(svc.replication.replicas) || svc.replication.replicas < 1 || svc.replication.replicas > 100) pushErr("replication.replicas", "Replicas must be a whole number between 1 and 100.")
+      const resCpus = svc.replication.reservations.cpus.trim()
+      if (resCpus && !isPositiveDecimal(resCpus)) pushErr("replication.reservations.cpus", "Enter a positive CPU value (e.g. 0.25 or 1).")
+      const resMem = svc.replication.reservations.memory.trim()
+      if (resMem && !isPositiveDecimal(resMem)) pushErr("replication.reservations.memory", "Enter a positive memory size in GB (e.g. 0.25 or 1).")
+    }
+
+    const limitCpus = svc.resources.cpus.trim()
+    if (limitCpus && !isPositiveDecimal(limitCpus)) pushErr("resources.cpus", "Enter a positive CPU value (e.g. 0.5 or 1.0).")
+    const limitMem = svc.resources.memory.trim()
+    if (limitMem && !isPositiveDecimal(limitMem)) pushErr("resources.memory", "Enter a positive memory size in GB (e.g. 0.5 or 1).")
 
     if (svc.source === "build") {
       if (!svc.buildContext.trim()) pushErr("buildContext", "Build context is required when building from Dockerfile.")
@@ -112,6 +132,8 @@ export function validateDeployment(projectName: string, networks: NetworkConfig[
     }
 
     if (svc.traefik.enabled && (svc.networks.length === 0 || !svc.networks.some(n => validNetworkSet.has(n)))) pushErr("networks", "Select at least one network when Traefik routing is enabled.")
+
+    if (isReplicated && svc.ports.length > 0) pushErr("ports", "Fixed host port bindings cannot be used when replicas > 1. Use Traefik or remove published ports.")
 
     for (const port of svc.ports) {
       if (!isValidPort(port.hostPort.trim()) || !isValidPort(port.containerPort.trim())) pushErr(`port.${port.id}`, "Both host and container ports must be between 1 and 65535.")

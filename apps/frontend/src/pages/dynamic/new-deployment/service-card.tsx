@@ -1,4 +1,4 @@
-import { Box, FileText, Globe, Network, SlidersHorizontal, Trash2 } from "lucide-react"
+import { Box, Copy, FileText, Globe, Network, SlidersHorizontal, Trash2 } from "lucide-react"
 import { useState } from "react"
 import { Button } from "~/components/ui/button"
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "~/components/ui/card"
@@ -7,20 +7,22 @@ import { ServiceAdvancedSection } from "./service-advanced-section"
 import { ServiceBasicSection } from "./service-basic-section"
 import { ServiceEnvSection } from "./service-env-section"
 import { ServiceNetworkingSection } from "./service-networking-section"
+import { ServiceReplicationSection } from "./service-replication-section"
 import { ServiceTraefikSection } from "./service-traefik-section"
 import type { NetworkConfig, ServiceConfig } from "./types"
 import type { ServiceValidationErrors } from "./validation"
 
-type ServiceTab = "basic" | "env" | "traefik" | "networking" | "advanced"
+type ServiceTab = "basic" | "env" | "traefik" | "networking" | "replication" | "advanced"
 
 function getTabErrorCounts(errors: ServiceValidationErrors): Record<ServiceTab, number> {
-  const counts: Record<ServiceTab, number> = { basic: 0, env: 0, traefik: 0, networking: 0, advanced: 0 }
+  const counts: Record<ServiceTab, number> = { basic: 0, env: 0, traefik: 0, networking: 0, replication: 0, advanced: 0 }
   for (const key of Object.keys(errors)) {
-    if (key === "identifier" || key === "buildContext" || key === "dockerfile" || key === "imagePath" || key === "tag") counts.basic++
+    if (key === "identifier" || key === "containerName" || key === "buildContext" || key === "dockerfile" || key === "imagePath" || key === "tag") counts.basic++
     else if (key === "envFile" || key.startsWith("env.")) counts.env++
     else if (key.startsWith("traefik.")) counts.traefik++
-    else if (key === "networks" || key.startsWith("port.") || key.startsWith("volume.") || key.startsWith("label.")) counts.networking++
-    else if (key.startsWith("healthcheck.")) counts.advanced++
+    else if (key === "networks" || key === "ports" || key.startsWith("port.") || key.startsWith("volume.") || key.startsWith("label.")) counts.networking++
+    else if (key.startsWith("replication.")) counts.replication++
+    else if (key.startsWith("healthcheck.") || key.startsWith("resources.")) counts.advanced++
   }
   return counts
 }
@@ -47,6 +49,7 @@ export function ServiceCard({ service, index, canRemove, otherServices, availabl
         <CardTitle className="flex items-center gap-2 text-sm">
           <span className="inline-flex size-5 items-center justify-center rounded bg-muted font-mono text-[11px] text-muted-foreground">{index + 1}</span>
           <span className="font-mono">{service.identifier || `service-${index + 1}`}</span>
+          {service.replication.enabled && service.replication.replicas > 1 && <span className="rounded-md border bg-muted/50 px-1.5 py-0.5 font-mono text-[11px] font-normal text-muted-foreground">×{service.replication.replicas}</span>}
           {service.traefik.enabled && service.traefik.domain && <span className="rounded-md border bg-muted/50 px-2 py-0.5 font-mono text-[11px] font-normal text-muted-foreground">{service.traefik.domain}</span>}
           {errorCount > 0 && (
             <span className="rounded-md border border-destructive/30 bg-destructive/10 px-2 py-0.5 text-[11px] font-medium text-destructive">
@@ -87,6 +90,11 @@ export function ServiceCard({ service, index, canRemove, otherServices, availabl
               Networking &amp; Storage
               <TabErrorBadge count={tabErrors.networking} />
             </TabsTrigger>
+            <TabsTrigger value="replication" className="gap-1.5 text-xs">
+              <Copy className="size-3.5" />
+              Replication
+              <TabErrorBadge count={tabErrors.replication} />
+            </TabsTrigger>
             <TabsTrigger value="advanced" className="gap-1.5 text-xs">
               <SlidersHorizontal className="size-3.5" />
               Advanced
@@ -108,6 +116,10 @@ export function ServiceCard({ service, index, canRemove, otherServices, availabl
 
           <TabsContent value="networking">
             <ServiceNetworkingSection service={service} otherServices={otherServices} networkNames={networkNames} errors={errors} onUpdate={update} />
+          </TabsContent>
+
+          <TabsContent value="replication">
+            <ServiceReplicationSection service={service} errors={errors} onUpdate={update} />
           </TabsContent>
 
           <TabsContent value="advanced">

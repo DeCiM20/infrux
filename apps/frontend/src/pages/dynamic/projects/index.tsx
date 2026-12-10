@@ -22,6 +22,44 @@ import { ProjectsLoader } from "./loader"
 
 type ProjectItem = RouterOutputsClient["projects"]["list"][number]
 
+function getComposeStateTone(state: string): string {
+  const s = state.toLowerCase()
+  if (s === "running" || s === "up") return "bg-emerald-500"
+  if (s === "paused" || s === "restarting" || s === "created") return "bg-amber-500"
+  if (s === "exited" || s === "dead" || s === "removing") return "bg-rose-500"
+  return "bg-muted-foreground/50"
+}
+
+function ComposeStatusPills({ status }: { status: string }) {
+  const parts = status.split(",").map(s => s.trim()).filter(Boolean)
+
+  if (parts.length === 0) return null
+
+  return (
+    <div className="flex flex-wrap items-center gap-1.5">
+      {parts.map(part => {
+        const match = /^([a-zA-Z_-]+)\((\d+)\)$/.exec(part)
+        if (!match) {
+          return (
+            <span key={part} className="inline-flex items-center rounded-full border border-border/60 bg-muted/40 px-2.5 py-0.5 text-[11px] font-medium text-muted-foreground">
+              {part}
+            </span>
+          )
+        }
+
+        const [, label = "", count = "0"] = match
+        return (
+          <span key={part} className="inline-flex items-center gap-1.5 rounded-full border border-border/60 bg-muted/40 px-2.5 py-0.5 text-[11px] font-medium text-muted-foreground">
+            <span className={`size-1.5 rounded-full ${getComposeStateTone(label)}`} />
+            <span>{label}</span>
+            <span className="font-mono text-foreground/85 tabular-nums">{count}</span>
+          </span>
+        )
+      })}
+    </div>
+  )
+}
+
 export default function Projects() {
   return (
     <DockerSetupGate title="Projects" description="Manage Docker Compose stacks registered on this server.">
@@ -131,7 +169,7 @@ function ProjectsContent() {
                     </button>
 
                     <div className="flex items-center gap-2">
-                      <span className="text-xs text-muted-foreground tracking-widest">{p.composeStatus}</span>
+                      <ComposeStatusPills status={p.composeStatus} />
                       <Menu
                         items={[
                           { label: p.status === "Running" ? "Stop" : "Start", icon: p.status === "Running" ? <Square size={14} /> : <Play size={14} />, disabled: actionMutation.isPending || !p.composeFile, onClick: () => handleAction(p, p.status === "Running" ? "stop" : "start") },

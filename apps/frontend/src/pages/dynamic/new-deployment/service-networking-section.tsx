@@ -67,6 +67,7 @@ export function ServiceNetworkingSection({ service, otherServices, networkNames,
             })}
           </div>
         )}
+        {errors.ports && <p className="text-xs text-destructive">{errors.ports}</p>}
       </div>
 
       <Separator />
@@ -160,6 +161,7 @@ export function ServiceNetworkingSection({ service, otherServices, networkNames,
             })}
           </div>
         )}
+        {errors.ports && <p className="text-xs text-destructive">{errors.ports}</p>}
       </div>
 
       <Separator />
@@ -199,6 +201,7 @@ export function ServiceNetworkingSection({ service, otherServices, networkNames,
             })}
           </div>
         )}
+        {errors.ports && <p className="text-xs text-destructive">{errors.ports}</p>}
       </div>
     </div>
   )

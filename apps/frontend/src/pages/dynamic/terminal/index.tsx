@@ -1,6 +1,7 @@
 import { History, Plus, SquareTerminal, Trash2, X } from "lucide-react"
 import { useEffect, useRef, useState } from "react"
 import { toast } from "sonner"
+import { CountPill } from "~/components/extra/count-pill"
 import { PageHeading } from "~/components/extra/page-heading"
 import { PtyTerminal } from "~/components/extra/pty-terminal"
 import { Button } from "~/components/ui/button"
@@ -87,7 +88,8 @@ export default function TerminalPage() {
         </Button>
         <Button type="button" disabled={sessions.length >= MAX_SESSIONS} onClick={addSession}>
           <Plus className="size-4" />
-          New session ({sessions.length}/{MAX_SESSIONS})
+          New session
+          <CountPill value={`${sessions.length}/${MAX_SESSIONS}`} className="bg-primary-foreground/15 text-primary-foreground" />
         </Button>
       </PageHeading>
 

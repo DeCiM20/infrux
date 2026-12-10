@@ -10,14 +10,16 @@ const RESTART_OPTIONS: { value: RestartPolicy; label: string }[] = [{ value: "un
 const SOURCE_OPTIONS: { value: ImageSource; label: string }[] = [{ value: "registry", label: "Pull image from registry" }, { value: "build", label: "Build from Dockerfile" }]
 
 export function ServiceBasicSection({ service, configuredRegistries, errors, onUpdate }: { service: ServiceConfig; configuredRegistries: string[]; errors: ServiceValidationErrors; onUpdate: <K extends keyof ServiceConfig>(key: K, value: ServiceConfig[K]) => void }) {
+  const isReplicated = service.replication.enabled && service.replication.replicas > 1
+
   return (
     <div className="grid gap-5">
       <div className="grid items-start gap-4 sm:grid-cols-2">
         <Field required label="Service identifier" hint="Compose service key (e.g. backend, frontend)." error={errors.identifier}>
           <Input className="font-mono text-xs" placeholder="backend" value={service.identifier} onChange={e => onUpdate("identifier", e.target.value)} />
         </Field>
-        <Field label="Container name" hint="Optional; defaults to Compose's generated name if blank.">
-          <Input className="font-mono text-xs" placeholder="infrux-backend" value={service.containerName} onChange={e => onUpdate("containerName", e.target.value)} />
+        <Field label="Container name" hint={isReplicated ? "Disabled when replicas > 1 (Docker Compose requirement)." : "Optional; defaults to Compose's generated name if blank."} error={errors.containerName}>
+          <Input disabled={isReplicated} className="font-mono text-xs" placeholder={isReplicated ? "Auto-generated per replica" : "infrux-backend"} value={isReplicated ? "" : service.containerName} onChange={e => onUpdate("containerName", e.target.value)} />
         </Field>
       </div>
 

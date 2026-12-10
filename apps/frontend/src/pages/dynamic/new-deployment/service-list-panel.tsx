@@ -1,4 +1,5 @@
 import { Globe, Layers, Plus, Trash2 } from "lucide-react"
+import { CountPill } from "~/components/extra/count-pill"
 import { Badge } from "~/components/ui/badge"
 import { Button } from "~/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "~/components/ui/card"
@@ -18,7 +19,8 @@ export function ServiceListPanel({ services, activeServiceId, serviceErrors, onS
       <CardHeader className="border-b">
         <CardTitle className="flex items-center gap-2 text-sm">
           <Layers className="size-4 text-primary" />
-          Services ({services.length})
+          Services
+          <CountPill value={services.length} />
         </CardTitle>
         <CardDescription>Select a service to configure.</CardDescription>
       </CardHeader>

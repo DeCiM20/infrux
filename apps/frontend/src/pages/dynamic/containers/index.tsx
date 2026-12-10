@@ -5,6 +5,7 @@ import { toast } from "sonner"
 import { Menu } from "~/components/extra/action-menu"
 import { ConfirmDialog } from "~/components/extra/confirm-dialog"
 import { CopyButton } from "~/components/extra/copy-button"
+import { CountPill } from "~/components/extra/count-pill"
 import { Empty } from "~/components/extra/empty-state"
 import { ErrorState } from "~/components/extra/error-state"
 import { ContainerIcon } from "~/components/extra/icons"
@@ -180,7 +181,8 @@ function ContainersContent() {
       </PageHeading>
 
       <div className="flex flex-wrap items-center gap-4 text-xs text-muted-foreground">
-        <span>
+        <span className="inline-flex items-center gap-1.5">
+          <span className="size-2 rounded-full bg-muted-foreground" />
           <strong className="text-foreground">{containers.length}</strong> total containers
         </span>
         <span className="inline-flex items-center gap-1.5">
@@ -188,7 +190,7 @@ function ContainersContent() {
           <strong className="text-foreground">{running}</strong> running
         </span>
         <span className="inline-flex items-center gap-1.5">
-          <span className="size-2 rounded-full bg-muted-foreground" />
+          <span className="size-2 rounded-full bg-destructive" />
           <strong className="text-foreground">{stopped}</strong> stopped
         </span>
       </div>
@@ -283,8 +285,14 @@ function ContainersContent() {
             <Tabs value={tab} onValueChange={setTab} className="w-full min-w-0">
               <TabsList className="w-full">
                 <TabsTrigger value="Overview">Overview</TabsTrigger>
-                <TabsTrigger value="Environment">Environment ({inspect.env.length})</TabsTrigger>
-                <TabsTrigger value="Mounts">Mounts ({inspect.mounts.length})</TabsTrigger>
+                <TabsTrigger value="Environment">
+                  Environment
+                  <CountPill value={inspect.env.length} />
+                </TabsTrigger>
+                <TabsTrigger value="Mounts">
+                  Mounts
+                  <CountPill value={inspect.mounts.length} />
+                </TabsTrigger>
               </TabsList>
 
               <TabsContent value="Overview" className="grid min-w-0 gap-3 pt-3 text-xs">

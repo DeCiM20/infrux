@@ -1,6 +1,7 @@
 import { FileCode2, Terminal } from "lucide-react"
 import { useState } from "react"
 import { useNavigate } from "react-router-dom"
+import { CountPill } from "~/components/extra/count-pill"
 import { Spinner } from "~/components/extra/spinner"
 import { Status } from "~/components/extra/status-badge"
 import { Button } from "~/components/ui/button"
@@ -20,9 +21,15 @@ export function ProjectExpanded({ cid, name, onOpenFile }: { cid: string; name: 
   return (
     <Tabs value={tab} onValueChange={setTab} className="w-full">
       <TabsList>
-        <TabsTrigger value="services">Services{services ? ` (${services.length})` : ""}</TabsTrigger>
+        <TabsTrigger value="services">
+          Services
+          {services && <CountPill value={services.length} />}
+        </TabsTrigger>
         <TabsTrigger value="environment">Environment</TabsTrigger>
-        <TabsTrigger value="files">Files{files ? ` (${files.length})` : ""}</TabsTrigger>
+        <TabsTrigger value="files">
+          Files
+          {files && <CountPill value={files.length} />}
+        </TabsTrigger>
       </TabsList>
 
       <TabsContent value="services" className="pt-3">

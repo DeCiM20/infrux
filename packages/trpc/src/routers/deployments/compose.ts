@@ -4,10 +4,20 @@ function quote(value: string): string {
   return `"${value.replaceAll("\\", "\\\\").replaceAll('"', '\\"')}"`
 }
 
+function formatComposeMemory(raw: string): string {
+  const trimmed = raw.trim()
+  if (!trimmed) return ""
+  if (/[a-z]$/i.test(trimmed)) return trimmed
+  const gb = Number(trimmed)
+  if (!Number.isFinite(gb) || gb <= 0) return trimmed
+  return Number.isInteger(gb) ? `${gb}g` : `${Math.round(gb * 1024)}m`
+}
+
 function buildTraefikLabelLines(svc: DeployServiceInput): string[] {
   if (!svc.traefik.enabled) return []
 
-  const serviceName = svc.containerName.trim() || svc.identifier.trim()
+  const isReplicated = svc.replication.enabled && svc.replication.replicas > 1
+  const serviceName = (!isReplicated && svc.containerName.trim()) || svc.identifier.trim()
   const domain = svc.traefik.domain.trim()
   const port = svc.traefik.port.trim()
   const network = svc.traefik.network.trim()
@@ -76,7 +86,8 @@ export function buildComposeYaml(networks: DeployNetworkInput[], services: Deplo
     }
 
     lines.push(`    image: ${fullImage}`)
-    if (containerName) lines.push(`    container_name: ${containerName}`)
+    const isReplicated = svc.replication.enabled && svc.replication.replicas > 1
+    if (containerName && !isReplicated) lines.push(`    container_name: ${containerName}`)
     lines.push(`    restart: ${svc.restart}`)
 
     if (svc.command.trim()) lines.push(`    command: ${svc.command.trim()}`)
@@ -127,12 +138,26 @@ export function buildComposeYaml(networks: DeployNetworkInput[], services: Deplo
       if (svc.healthcheck.startPeriod.trim()) lines.push(`      start_period: ${svc.healthcheck.startPeriod.trim()}`)
     }
 
-    if (svc.resources.cpus.trim() || svc.resources.memory.trim()) {
+    const hasLimits = Boolean(svc.resources.cpus.trim() || svc.resources.memory.trim())
+    const hasReservations = svc.replication.enabled && Boolean(svc.replication.reservations.cpus.trim() || svc.replication.reservations.memory.trim())
+    if (svc.replication.enabled || hasLimits) {
       lines.push("    deploy:")
-      lines.push("      resources:")
-      lines.push("        limits:")
-      if (svc.resources.cpus.trim()) lines.push(`          cpus: ${quote(svc.resources.cpus.trim())}`)
-      if (svc.resources.memory.trim()) lines.push(`          memory: ${svc.resources.memory.trim()}`)
+      if (svc.replication.enabled) {
+        lines.push(`      replicas: ${svc.replication.replicas}`)
+      }
+      if (hasLimits || hasReservations) {
+        lines.push("      resources:")
+        if (hasLimits) {
+          lines.push("        limits:")
+          if (svc.resources.cpus.trim()) lines.push(`          cpus: ${quote(svc.resources.cpus.trim())}`)
+          if (svc.resources.memory.trim()) lines.push(`          memory: ${formatComposeMemory(svc.resources.memory)}`)
+        }
+        if (hasReservations) {
+          lines.push("        reservations:")
+          if (svc.replication.reservations.cpus.trim()) lines.push(`          cpus: ${quote(svc.replication.reservations.cpus.trim())}`)
+          if (svc.replication.reservations.memory.trim()) lines.push(`          memory: ${formatComposeMemory(svc.replication.reservations.memory)}`)
+        }
+      }
     }
 
     if (svc.logRotation) {

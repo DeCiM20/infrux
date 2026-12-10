@@ -14,6 +14,18 @@ export const DeployKeyValueSchema = z.object({ id: z.string().min(1), key: z.str
 
 export const DeployDependencySchema = z.object({ serviceId: z.string().min(1), condition: z.enum(["service_started", "service_healthy"]).default("service_started") })
 
+const cpuLimit = z.string().trim().refine(v => !v || (/^\d+(\.\d+)?$/.test(v) && Number(v) > 0), "Invalid CPU value (e.g. 0.5 or 1)")
+const memoryLimit = z.string().trim().refine(v => !v || ((/^\d+(\.\d+)?$/.test(v) && Number(v) > 0) || /^\d+(\.\d+)?(b|k|kb|m|mb|g|gb)$/i.test(v)), "Invalid memory value in GB (e.g. 0.5 or 1)")
+
+export const DeployReplicationSchema = z.object({
+  enabled: z.boolean().default(false),
+  replicas: z.number().int().min(1).max(100).default(2),
+  reservations: z.object({
+    cpus: cpuLimit.default(""),
+    memory: memoryLimit.default(""),
+  }).default({ cpus: "", memory: "" }),
+})
+
 export const DeployServiceSchema = z.object({
   id: z.string().min(1),
   identifier: safeName,
@@ -49,11 +61,33 @@ export const DeployServiceSchema = z.object({
     startPeriod: z.string().trim().default("10s"),
   }),
   resources: z.object({
-    cpus: z.string().trim().default(""),
-    memory: z.string().trim().default(""),
+    cpus: cpuLimit.default(""),
+    memory: memoryLimit.default(""),
+  }),
+  replication: DeployReplicationSchema.default({
+    enabled: false,
+    replicas: 2,
+    reservations: { cpus: "", memory: "" },
   }),
   logRotation: z.boolean().default(true),
   customLabels: z.array(DeployKeyValueSchema).default([]),
+}).superRefine((svc, ctx) => {
+  if (svc.replication.enabled && svc.replication.replicas > 1) {
+    if (svc.containerName.trim()) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["containerName"],
+        message: "container_name cannot be set when replicas > 1",
+      })
+    }
+    if (svc.ports.length > 0) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["ports"],
+        message: "Fixed host port mappings cannot be used when replicas > 1",
+      })
+    }
+  }
 })
 
 export const ListDeploymentsInputSchema = z.object({ cid: z.string().min(1) })

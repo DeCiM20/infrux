@@ -21,11 +21,11 @@ export function ServiceAdvancedSection({ service, errors, onUpdate }: { service:
         <Field label="Command override" hint="Optional container command">
           <Input className="font-mono text-xs" placeholder="node dist/worker.js" value={service.command} onChange={e => onUpdate("command", e.target.value)} />
         </Field>
-        <Field label="CPU limit" hint="e.g. 0.5 or 1.0">
-          <Input className="font-mono text-xs" placeholder="0.5" value={service.resources.cpus} onChange={e => updateResources("cpus", e.target.value)} />
+        <Field label="CPU limit" hint="e.g. 0.5 or 1.0" error={errors["resources.cpus"]}>
+          <Input type="number" min={0.01} step="any" className="font-mono text-xs" placeholder="0.5" value={service.resources.cpus} onChange={e => updateResources("cpus", e.target.value)} />
         </Field>
-        <Field label="Memory limit" hint="e.g. 512m or 1g">
-          <Input className="font-mono text-xs" placeholder="512m" value={service.resources.memory} onChange={e => updateResources("memory", e.target.value)} />
+        <Field label="Memory limit (GB)" hint="In GB (e.g. 0.5 or 1)" error={errors["resources.memory"]}>
+          <Input type="number" min={0.01} step="any" className="font-mono text-xs" placeholder="0.5" value={service.resources.memory} onChange={e => updateResources("memory", e.target.value)} />
         </Field>
       </div>
 

@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react"
 import { useNavigate } from "react-router-dom"
 import { toast } from "sonner"
 import { CopyButton } from "~/components/extra/copy-button"
+import { CountPill } from "~/components/extra/count-pill"
 import { Field } from "~/components/extra/field"
 import { Modal } from "~/components/extra/modal"
 import { PageHeading } from "~/components/extra/page-heading"
@@ -251,7 +252,12 @@ export default function NewDeployment() {
         <Tabs defaultValue="compose" className="w-full min-w-0">
           <TabsList className="w-full">
             <TabsTrigger value="compose">compose.yaml</TabsTrigger>
-            {envServices.length > 0 && <TabsTrigger value="env">Environment ({envServices.length})</TabsTrigger>}
+            {envServices.length > 0 && (
+              <TabsTrigger value="env">
+                Environment
+                <CountPill value={envServices.length} />
+              </TabsTrigger>
+            )}
           </TabsList>
 
           <TabsContent value="compose" className="min-w-0 space-y-2 pt-2">

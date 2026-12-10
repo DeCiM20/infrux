@@ -50,6 +50,12 @@ export type ResourceLimitsConfig = {
   memory: string
 }
 
+export type ReplicationConfig = {
+  enabled: boolean
+  replicas: number
+  reservations: ResourceLimitsConfig
+}
+
 export type ServiceConfig = {
   id: string
   identifier: string
@@ -78,6 +84,7 @@ export type ServiceConfig = {
   }
   healthcheck: HealthcheckConfig
   resources: ResourceLimitsConfig
+  replication: ReplicationConfig
   logRotation: boolean
   customLabels: KeyValuePair[]
 }
@@ -124,6 +131,11 @@ export function createService(defaultRegistry = "", index = 1): ServiceConfig {
     traefik: { enabled: index === 1, network: "", domain: "", port: "", redirectHttp: true, hsts: true },
     healthcheck: { enabled: false, test: "", interval: "30s", timeout: "10s", retries: "3", startPeriod: "10s" },
     resources: { cpus: "", memory: "" },
+    replication: {
+      enabled: false,
+      replicas: 2,
+      reservations: { cpus: "", memory: "" },
+    },
     logRotation: true,
     customLabels: [],
   }
