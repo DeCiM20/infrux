@@ -1,10 +1,10 @@
 import { createContext, useContext } from "react"
 import type { RouterOutputsClient } from "~/lib/trpc"
 
-export type Page = "Overview" | "Containers" | "Images" | "Projects" | "Deployments" | "Cron" | "Firewall" | "Logs" | "Terminal" | "Settings"
+export type Page = "Overview" | "Containers" | "Images" | "Projects" | "Deployments" | "Processes" | "Cron" | "Firewall" | "Logs" | "Terminal" | "Settings"
 
-export const PAGE_ROUTES: Record<Page, string> = { Overview: "/", Containers: "/containers", Images: "/images", Projects: "/projects", Deployments: "/deployments", Cron: "/cron", Firewall: "/firewall", Logs: "/logs", Terminal: "/terminal", Settings: "/settings" }
-export const ROUTE_PAGES: Record<string, Page> = { "/": "Overview", "/containers": "Containers", "/images": "Images", "/projects": "Projects", "/deployments": "Deployments", "/cron": "Cron", "/firewall": "Firewall", "/logs": "Logs", "/terminal": "Terminal", "/settings": "Settings" }
+export const PAGE_ROUTES: Record<Page, string> = { Overview: "/", Containers: "/containers", Images: "/images", Projects: "/projects", Deployments: "/deployments", Processes: "/processes", Cron: "/cron", Firewall: "/firewall", Logs: "/logs", Terminal: "/terminal", Settings: "/settings" }
+export const ROUTE_PAGES: Record<string, Page> = { "/": "Overview", "/containers": "Containers", "/images": "Images", "/projects": "Projects", "/deployments": "Deployments", "/processes": "Processes", "/cron": "Cron", "/firewall": "Firewall", "/logs": "Logs", "/terminal": "Terminal", "/settings": "Settings" }
 
 export type InstanceItem = RouterOutputsClient["instance"]["list"][number]
 

@@ -1,10 +1,11 @@
-import { ArrowDownToLine, Boxes, HardDrive, Package, RefreshCw, Trash2 } from "lucide-react"
+import { ArrowDownToLine, Package, RefreshCw, Trash2 } from "lucide-react"
 import { useState } from "react"
 import { Link } from "react-router-dom"
 import { toast } from "sonner"
 import { Menu } from "~/components/extra/action-menu"
 import { ConfirmDialog } from "~/components/extra/confirm-dialog"
 import { CopyButton } from "~/components/extra/copy-button"
+import { CountPill } from "~/components/extra/count-pill"
 import { Empty } from "~/components/extra/empty-state"
 import { ErrorState } from "~/components/extra/error-state"
 import { Field } from "~/components/extra/field"
@@ -114,6 +115,8 @@ function ImagesContent() {
     }
   }
 
+  const stats = [{ label: "Total Images", value: images.length }, { label: "In Use", value: images.length - unusedCount }, { label: "Unused", value: unusedCount }, { label: "Total Size", value: `${totalMb} MB` }]
+
   return (
     <>
       <PageHeading title="Images" description="Manage Docker images cached on this host.">
@@ -124,7 +127,8 @@ function ImagesContent() {
         {unusedCount > 0 && (
           <Button variant="secondary" disabled={busy} onClick={() => setPruneOpen(true)}>
             {mutations.prune.isPending ? <Spinner size={14} /> : <Trash2 size={14} />}
-            Prune unused ({unusedCount})
+            Prune unused
+            <CountPill value={unusedCount} />
           </Button>
         )}
         <Button variant="default" onClick={() => setPullOpen(true)}>
@@ -133,15 +137,13 @@ function ImagesContent() {
         </Button>
       </PageHeading>
 
-      <div className="flex flex-wrap items-center gap-4 text-xs text-muted-foreground">
-        <span className="inline-flex items-center gap-1.5">
-          <Boxes size={14} />
-          <strong className="text-foreground">{images.length}</strong> images
-        </span>
-        <span className="inline-flex items-center gap-1.5">
-          <HardDrive size={14} />
-          <strong className="text-foreground">{totalMb} MB</strong> total size
-        </span>
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        {stats.map(stat => (
+          <Panel key={stat.label} className="p-4">
+            <div className="text-xs text-muted-foreground">{stat.label}</div>
+            <div className="mt-1 text-2xl font-semibold tracking-tight">{stat.value}</div>
+          </Panel>
+        ))}
       </div>
 
       <Panel>

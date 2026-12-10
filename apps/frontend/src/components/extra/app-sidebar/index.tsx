@@ -1,11 +1,11 @@
-import { Box, Boxes, Check, ChevronsUpDown, Clock, FolderClosed, LayoutDashboard, Plus, Rocket, Server, Settings, Shield, SquareTerminal, Terminal } from "lucide-react"
+import { Activity, Box, Boxes, Check, ChevronsUpDown, Clock, FolderClosed, LayoutDashboard, Plus, Rocket, Server, Settings, Shield, SquareTerminal, Terminal } from "lucide-react"
 import { useLocation, useNavigate } from "react-router-dom"
 import { Badge } from "~/components/ui/badge"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "~/components/ui/dropdown-menu"
 import { Sidebar, SidebarContent, SidebarFooter, SidebarGroup, SidebarGroupLabel, SidebarHeader, SidebarMenu, SidebarMenuButton, SidebarMenuItem } from "~/components/ui/sidebar"
 import { PAGE_ROUTES, type Page, ROUTE_PAGES, useWorkspace } from "~/context/workspace"
 
-const navigation: { title: Page; icon: typeof LayoutDashboard }[] = [{ title: "Overview", icon: LayoutDashboard }, { title: "Containers", icon: Box }, { title: "Images", icon: Boxes }, { title: "Projects", icon: FolderClosed }, { title: "Deployments", icon: Rocket }, { title: "Cron", icon: Clock }, { title: "Firewall", icon: Shield }, { title: "Logs", icon: Terminal }, { title: "Terminal", icon: SquareTerminal }, { title: "Settings", icon: Settings }]
+const navigation: { title: Page; icon: typeof LayoutDashboard }[] = [{ title: "Overview", icon: LayoutDashboard }, { title: "Containers", icon: Box }, { title: "Images", icon: Boxes }, { title: "Projects", icon: FolderClosed }, { title: "Deployments", icon: Rocket }, { title: "Processes", icon: Activity }, { title: "Cron", icon: Clock }, { title: "Firewall", icon: Shield }, { title: "Logs", icon: Terminal }, { title: "Terminal", icon: SquareTerminal }, { title: "Settings", icon: Settings }]
 
 export function AppSidebar() {
   const location = useLocation()

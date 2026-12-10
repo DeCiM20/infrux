@@ -171,6 +171,8 @@ function ContainersContent() {
     },
   ]
 
+  const stats = [{ label: "Total Containers", value: containers.length }, { label: "Running", value: running }, { label: "Stopped", value: stopped }, { label: "Memory Usage", value: `${containers.reduce((sum, c) => sum + c.memoryMb, 0)} MB` }]
+
   return (
     <>
       <PageHeading title="Containers" description="Monitor and manage the services running on your server.">
@@ -180,19 +182,13 @@ function ContainersContent() {
         </Button>
       </PageHeading>
 
-      <div className="flex flex-wrap items-center gap-4 text-xs text-muted-foreground">
-        <span className="inline-flex items-center gap-1.5">
-          <span className="size-2 rounded-full bg-muted-foreground" />
-          <strong className="text-foreground">{containers.length}</strong> total containers
-        </span>
-        <span className="inline-flex items-center gap-1.5">
-          <span className="size-2 rounded-full bg-primary" />
-          <strong className="text-foreground">{running}</strong> running
-        </span>
-        <span className="inline-flex items-center gap-1.5">
-          <span className="size-2 rounded-full bg-destructive" />
-          <strong className="text-foreground">{stopped}</strong> stopped
-        </span>
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        {stats.map(stat => (
+          <Panel key={stat.label} className="p-4">
+            <div className="text-xs text-muted-foreground">{stat.label}</div>
+            <div className="mt-1 text-2xl font-semibold tracking-tight">{stat.value}</div>
+          </Panel>
+        ))}
       </div>
 
       <Panel>

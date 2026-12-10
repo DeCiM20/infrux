@@ -11,6 +11,7 @@ const Images = lazy(() => import("./pages/dynamic/images"))
 const Projects = lazy(() => import("./pages/dynamic/projects"))
 const Deployments = lazy(() => import("./pages/dynamic/deployments"))
 const NewDeployment = lazy(() => import("./pages/dynamic/new-deployment"))
+const Processes = lazy(() => import("./pages/dynamic/processes"))
 const Cron = lazy(() => import("./pages/dynamic/cron"))
 const NewCron = lazy(() => import("./pages/dynamic/new-cron"))
 const Firewall = lazy(() => import("./pages/dynamic/firewall"))
@@ -37,6 +38,7 @@ const router = createBrowserRouter(
         <Route path="projects" element={<Projects />} />
         <Route path="deployments" element={<Deployments />} />
         <Route path="deployments/new" element={<NewDeployment />} />
+        <Route path="processes" element={<Processes />} />
         <Route path="cron" element={<Cron />} />
         <Route path="cron/new" element={<NewCron />} />
         <Route path="cron/:id/edit" element={<NewCron />} />
