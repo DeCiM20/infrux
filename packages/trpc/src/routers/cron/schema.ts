@@ -10,7 +10,7 @@ export const CronExpressionSchema = z.string().trim().refine(val => {
 }, "Cron expression must have 5 valid fields (e.g. '0 2 * * *')")
 
 // Supported cron job templates plus raw custom shell commands
-export const CronJobTypeSchema = z.enum(["docker-cleanup", "container-exec", "project-action", "http", "custom"])
+export const CronJobTypeSchema = z.enum(["auto-deploy", "docker-cleanup", "container-exec", "project-action", "http", "custom"])
 
 // Combined configuration fields used across all cron job types
 export const CronJobConfigSchema = z.object({
@@ -24,6 +24,8 @@ export const CronJobConfigSchema = z.object({
   // Target Compose project name and action
   projectName: z.string().trim().regex(/^[a-zA-Z0-9_.-]+$/, "Invalid project name").optional(),
   projectAction: z.enum(["restart", "pull-recreate"]).optional(),
+  // Auto-deploy configuration
+  autoRollback: z.boolean().optional(),
   // HTTP webhook trigger settings
   httpMethod: z.enum(["GET", "POST"]).optional(),
   httpUrl: z.string().trim().url("Invalid URL").optional(),

@@ -1,17 +1,16 @@
 import crypto from "node:crypto"
 import { readFileSync } from "node:fs"
 import path from "node:path"
-import { deleteEphemeralKey, getEphemeralJson, setEphemeralJson } from "@infrux/redis"
 import { connections } from "@infrux/storage"
+import { resourceCache } from "../../services/resource-cache.js"
 import { ssh } from "../../services/ssh.js"
 import { getVpsTaskStatus, startVpsTask, type VpsTaskStatus } from "../../services/vps-task.js"
 import type { Context } from "../../trpc.js"
 import type { CreateCronJobInput, CronJobConfig, CronJobIdInput, CronJobLogsInput, CronJobType, InstallCronInput, ListCronJobsInput, ToggleCronJobInput, UpdateCronJobInput } from "./schema.js"
 
 const INSTALL_SCRIPT = readFileSync(path.join(import.meta.dirname, "scripts", "install.sh"), "utf8").replaceAll("\r\n", "\n").trim()
+const AUTO_DEPLOY_SCRIPT = readFileSync(path.join(import.meta.dirname, "scripts", "auto-deploy.sh"), "utf8").replaceAll("\r\n", "\n").trim()
 
-const CRON_CACHE_TTL_SECONDS = 15
-// Marker prefix placed directly above each Infrux-managed crontab line
 const META_PREFIX = "# infrux-job:"
 // Prefix used to pause a managed job in crontab without deleting it
 const DISABLED_PREFIX = "# DISABLED: "
@@ -74,6 +73,12 @@ function buildCoreCommand(type: CronJobType, config: CronJobConfig, appsDir: str
     if (!config.containerName) throw new Error("Container name is required")
     if (!config.command) throw new Error("Command is required")
     return `docker exec ${config.containerName} sh -lc ${shellEscape(config.command)}`
+  }
+
+  if (type === "auto-deploy") {
+    if (!config.projectName) throw new Error("Project name is required")
+    const autoRollback = config.autoRollback !== false ? "1" : "0"
+    return `sh "$HOME/.infrux/scripts/auto-deploy.sh" --project ${shellEscape(config.projectName)} --apps-dir ${shellEscape(appsDir)} --auto-rollback ${autoRollback}`
   }
 
   if (type === "project-action") {
@@ -212,7 +217,7 @@ async function getAppsDir(cid: string): Promise<string> {
 }
 
 // Check whether crontab is installed and the cron daemon is running on the VPS
-async function checkCronStatus(cid: string): Promise<{ installed: boolean; serviceActive: boolean }> {
+export async function checkCronStatus(cid: string): Promise<{ installed: boolean; serviceActive: boolean }> {
   const res = await ssh.exec(cid, "command -v crontab >/dev/null 2>&1 && echo INSTALLED || echo MISSING; (systemctl is-active --quiet cron 2>/dev/null || systemctl is-active --quiet crond 2>/dev/null || pgrep -x cron >/dev/null 2>&1 || pgrep -x crond >/dev/null 2>&1) && echo ACTIVE || echo INACTIVE")
   const lines = res.stdout.split(/\r?\n/).map(l => l.trim())
   return {
@@ -221,39 +226,59 @@ async function checkCronStatus(cid: string): Promise<{ installed: boolean; servi
   }
 }
 
+// Verify cron is installed and running before allowing auto-deploy cron jobs
+export async function assertCronReady(cid: string, passphrase?: string): Promise<void> {
+  const cronStatus = await checkCronStatus(cid)
+  if (!cronStatus.installed || !cronStatus.serviceActive) throw new Error(!cronStatus.installed ? "Cron is not installed on this server. Please install and set up cron on the Cron Jobs page first." : "The cron service is not active on this server. Please start/enable cron on the Cron Jobs page first.")
+  void passphrase
+}
+
+// Upload/update the shared auto-deploy helper script on the VPS
+export async function ensureAutoDeployScript(cid: string, passphrase?: string): Promise<void> {
+  const b64 = Buffer.from(`${AUTO_DEPLOY_SCRIPT}\n`, "utf8").toString("base64")
+  const res = await ssh.exec(cid, `mkdir -p "$HOME/.infrux/scripts" && printf '%s' '${b64}' | base64 -d > "$HOME/.infrux/scripts/auto-deploy.sh" && chmod +x "$HOME/.infrux/scripts/auto-deploy.sh"`, { passphrase })
+  if (res.exitCode !== 0) throw new Error(res.stderr || "Failed to install auto-deploy helper script on server")
+}
+
+// Lightweight query returning whether cron is installed and active on the VPS
+export const status = async ({ input }: { ctx: Context; input: InstallCronInput }): Promise<{ installed: boolean; serviceActive: boolean; installTask: VpsTaskStatus }> => {
+  const [cronStatus, installTask] = await Promise.all([checkCronStatus(input.cid), getVpsTaskStatus(input.cid, "cron-install")])
+  return { ...cronStatus, installTask }
+}
+
 // List Infrux-managed and unmanaged cron jobs (with short Redis cache)
 export const list = async ({ input }: { ctx: Context; input: ListCronJobsInput }): Promise<CronListResponse> => {
-  const cacheKey = `${input.cid}:cron`
-  if (!input.force) {
-    const cached = await getEphemeralJson<CronListResponse>("docker", cacheKey)
-    if (cached && cached.installTask.status !== "running") return cached
-  }
+  return resourceCache.fetchResource({
+    cid: input.cid,
+    resource: "cron",
+    force: input.force,
+    shouldCache: result => result.installTask.status !== "running",
+    fetch: async () => {
+      const [cronStatus, installTask] = await Promise.all([checkCronStatus(input.cid), getVpsTaskStatus(input.cid, "cron-install")])
+      if (!cronStatus.installed) return { installed: false, serviceActive: false, installTask, jobs: [], unmanaged: [] }
 
-  const [status, installTask] = await Promise.all([checkCronStatus(input.cid), getVpsTaskStatus(input.cid, "cron-install")])
-  if (!status.installed) {
-    const result: CronListResponse = { installed: false, serviceActive: false, installTask, jobs: [], unmanaged: [] }
-    if (installTask.status !== "running") await setEphemeralJson("docker", cacheKey, result, CRON_CACHE_TTL_SECONDS)
-    return result
-  }
-
-  const [raw, appsDir] = await Promise.all([readRawCrontab(input.cid), getAppsDir(input.cid)])
-  const { managed, unmanaged } = parseCrontab(raw, appsDir)
-  const result: CronListResponse = { installed: true, serviceActive: status.serviceActive, installTask, jobs: managed, unmanaged }
-
-  if (installTask.status !== "running") await setEphemeralJson("docker", cacheKey, result, CRON_CACHE_TTL_SECONDS)
-  return result
+      const [raw, appsDir] = await Promise.all([readRawCrontab(input.cid), getAppsDir(input.cid)])
+      const { managed, unmanaged } = parseCrontab(raw, appsDir)
+      return { installed: true, serviceActive: cronStatus.serviceActive, installTask, jobs: managed, unmanaged }
+    },
+  })
 }
 
 // Launch detached cron installation on the VPS so SSH/HTTP never times out
 export const install = async ({ input }: { ctx: Context; input: InstallCronInput }): Promise<{ started: boolean; alreadyRunning: boolean }> => {
   const res = await startVpsTask(input.cid, "cron-install", INSTALL_SCRIPT)
-  await deleteEphemeralKey("docker", `${input.cid}:cron`)
+  await resourceCache.invalidateResource(input.cid, "cron")
   console.info(`[cron] install cid=${input.cid} started=${res.started} alreadyRunning=${res.alreadyRunning}`)
   return res
 }
 
 // Create a new managed cron job and append it to the server's crontab
 export const create = async ({ input }: { ctx: Context; input: CreateCronJobInput }): Promise<ManagedCronJob> => {
+  if (input.type === "auto-deploy") {
+    await assertCronReady(input.cid)
+    await ensureAutoDeployScript(input.cid)
+  }
+
   const [raw, appsDir] = await Promise.all([readRawCrontab(input.cid), getAppsDir(input.cid)])
   const { managed, otherLines } = parseCrontab(raw, appsDir)
 
@@ -262,13 +287,48 @@ export const create = async ({ input }: { ctx: Context; input: CreateCronJobInpu
   const job: ManagedCronJob = { id, name: input.name, schedule: input.schedule, type: input.type, config: input.config, enabled: input.enabled, saveLogs: input.saveLogs, preventOverlap: input.preventOverlap, commandPreview: core }
 
   await writeCrontab(input.cid, otherLines, [...managed, job], appsDir)
-  await deleteEphemeralKey("docker", `${input.cid}:cron`)
+  await resourceCache.invalidateResource(input.cid, "cron")
   console.info(`[cron] create cid=${input.cid} id=${job.id} name="${job.name}" type=${job.type} schedule="${job.schedule}" enabled=${job.enabled}`)
+  return job
+}
+
+// Create or update the auto-deploy cron job for a specific Compose project
+export async function upsertAutoDeployCronJob(params: { cid: string; projectName: string; schedule: string; autoRollback: boolean; passphrase?: string }): Promise<ManagedCronJob> {
+  await assertCronReady(params.cid, params.passphrase)
+  await ensureAutoDeployScript(params.cid, params.passphrase)
+
+  const [raw, appsDir] = await Promise.all([readRawCrontab(params.cid), getAppsDir(params.cid)])
+  const { managed, otherLines } = parseCrontab(raw, appsDir)
+
+  const config: CronJobConfig = { projectName: params.projectName, autoRollback: params.autoRollback }
+  const core = buildCoreCommand("auto-deploy", config, appsDir)
+  const existingIdx = managed.findIndex(j => j.type === "auto-deploy" && j.config.projectName === params.projectName)
+
+  if (existingIdx >= 0) {
+    const existing = managed[existingIdx]!
+    const updated: ManagedCronJob = { ...existing, name: `Auto-deploy ${params.projectName}`, schedule: params.schedule, config, enabled: true, saveLogs: true, preventOverlap: true, commandPreview: core }
+    managed[existingIdx] = updated
+    await writeCrontab(params.cid, otherLines, managed, appsDir)
+    await resourceCache.invalidateResource(params.cid, "cron")
+    console.info(`[cron] upsert auto-deploy updated cid=${params.cid} id=${updated.id} project=${params.projectName}`)
+    return updated
+  }
+
+  const id = crypto.randomBytes(6).toString("hex")
+  const job: ManagedCronJob = { id, name: `Auto-deploy ${params.projectName}`, schedule: params.schedule, type: "auto-deploy", config, enabled: true, saveLogs: true, preventOverlap: true, commandPreview: core }
+  await writeCrontab(params.cid, otherLines, [...managed, job], appsDir)
+  await resourceCache.invalidateResource(params.cid, "cron")
+  console.info(`[cron] upsert auto-deploy created cid=${params.cid} id=${job.id} project=${params.projectName}`)
   return job
 }
 
 // Update an existing managed cron job in place
 export const update = async ({ input }: { ctx: Context; input: UpdateCronJobInput }): Promise<ManagedCronJob> => {
+  if (input.type === "auto-deploy") {
+    await assertCronReady(input.cid)
+    await ensureAutoDeployScript(input.cid)
+  }
+
   const [raw, appsDir] = await Promise.all([readRawCrontab(input.cid), getAppsDir(input.cid)])
   const { managed, otherLines } = parseCrontab(raw, appsDir)
 
@@ -280,7 +340,7 @@ export const update = async ({ input }: { ctx: Context; input: UpdateCronJobInpu
 
   managed[index] = updated
   await writeCrontab(input.cid, otherLines, managed, appsDir)
-  await deleteEphemeralKey("docker", `${input.cid}:cron`)
+  await resourceCache.invalidateResource(input.cid, "cron")
   console.info(`[cron] update cid=${input.cid} id=${input.id} name="${input.name}" type=${input.type} schedule="${input.schedule}" enabled=${input.enabled}`)
   return updated
 }
@@ -295,7 +355,7 @@ export const toggle = async ({ input }: { ctx: Context; input: ToggleCronJobInpu
 
   job.enabled = input.enabled
   await writeCrontab(input.cid, otherLines, managed, appsDir)
-  await deleteEphemeralKey("docker", `${input.cid}:cron`)
+  await resourceCache.invalidateResource(input.cid, "cron")
   console.info(`[cron] toggle cid=${input.cid} id=${input.id} enabled=${input.enabled}`)
   return job
 }
@@ -308,7 +368,7 @@ export const remove = async ({ input }: { ctx: Context; input: CronJobIdInput })
   const filtered = managed.filter(j => j.id !== input.id)
   await writeCrontab(input.cid, otherLines, filtered, appsDir)
   await ssh.exec(input.cid, `rm -f "$HOME/.infrux/cron/${input.id}.log"`).catch(() => {})
-  await deleteEphemeralKey("docker", `${input.cid}:cron`)
+  await resourceCache.invalidateResource(input.cid, "cron")
   console.info(`[cron] delete cid=${input.cid} id=${input.id}`)
   return { ok: true }
 }
@@ -320,6 +380,7 @@ export const run = async ({ input }: { ctx: Context; input: CronJobIdInput }): P
   const job = managed.find(j => j.id === input.id)
   if (!job) throw new Error("Cron job not found")
 
+  if (job.type === "auto-deploy") await ensureAutoDeployScript(input.cid)
   const core = buildCoreCommand(job.type, job.config, appsDir)
   const startedAt = Date.now()
   const res = await ssh.exec(input.cid, core)

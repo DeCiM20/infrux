@@ -22,7 +22,7 @@ import { describeCron } from "./schedule"
 type ManagedCronJob = RouterOutputsClient["cron"]["list"]["jobs"][number]
 
 // Human-friendly labels for each supported cron job type
-const TYPE_LABELS: Record<ManagedCronJob["type"], string> = { "docker-cleanup": "Docker Cleanup", "container-exec": "Container Exec", "project-action": "Project Action", http: "HTTP Trigger", custom: "Custom Shell" }
+const TYPE_LABELS: Record<ManagedCronJob["type"], string> = { "auto-deploy": "Auto Deploy", "docker-cleanup": "Docker Cleanup", "container-exec": "Container Exec", "project-action": "Project Action", http: "HTTP Trigger", custom: "Custom Shell" }
 
 export default function CronPage() {
   const navigate = useNavigate()

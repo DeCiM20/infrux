@@ -1,14 +1,12 @@
 import { readFileSync } from "node:fs"
 import path from "node:path"
-import { deleteEphemeralKey, getEphemeralJson, setEphemeralJson } from "@infrux/redis"
+import { resourceCache } from "../../services/resource-cache.js"
 import { ssh } from "../../services/ssh.js"
 import type { Context } from "../../trpc.js"
 import type { KillProcessInput, ListPortsInput, ListProcessesInput } from "./schema.js"
 
 const LIST_SCRIPT = readFileSync(path.join(import.meta.dirname, "scripts", "list.sh"), "utf8").replaceAll("\r\n", "\n").trim()
 const PORTS_SCRIPT = readFileSync(path.join(import.meta.dirname, "scripts", "ports.sh"), "utf8").replaceAll("\r\n", "\n").trim()
-
-const CACHE_TTL_SECONDS = 10
 
 const SYSTEM_PROCESS_NAMES = new Set([
   "systemd",
@@ -137,73 +135,73 @@ function parseAddressAndPort(local: string): { address: string; port: number } |
 }
 
 export const list = async ({ input }: { ctx: Context; input: ListProcessesInput }): Promise<ProcessItem[]> => {
-  const cacheKey = `${input.cid}:processes`
-  if (!input.force) {
-    const cached = await getEphemeralJson<ProcessItem[]>("metrics", cacheKey)
-    if (cached) return cached
-  }
+  return resourceCache.fetchResource({
+    cid: input.cid,
+    resource: "processes",
+    force: input.force,
+    command: `sh -s <<'INFRUX_EOF'\n${LIST_SCRIPT}\nINFRUX_EOF`,
+    parse: res => {
+      if (res.exitCode !== 0 && !res.stdout) throw new Error(res.stderr || "Failed to list host processes")
 
-  const res = await ssh.exec(input.cid, `sh -s <<'INFRUX_EOF'\n${LIST_SCRIPT}\nINFRUX_EOF`)
-  if (res.exitCode !== 0 && !res.stdout) throw new Error(res.stderr || "Failed to list host processes")
+      const items: ProcessItem[] = []
+      for (const line of res.stdout.split(/\r?\n/)) {
+        if (!line.trim()) continue
+        const [pidStr = "", ppidStr = "", user = "", cpuStr = "0", memStr = "0", uptime = "", comm = "", command = ""] = line.split("\t")
+        const pid = Number.parseInt(pidStr, 10)
+        const ppid = Number.parseInt(ppidStr, 10)
+        if (!Number.isInteger(pid) || pid <= 2) continue
+        if (isSystemProcess(comm, command)) continue
+        if (command.includes("INFRUX_EOF")) continue
 
-  const items: ProcessItem[] = []
-  for (const line of res.stdout.split(/\r?\n/)) {
-    if (!line.trim()) continue
-    const [pidStr = "", ppidStr = "", user = "", cpuStr = "0", memStr = "0", uptime = "", comm = "", command = ""] = line.split("\t")
-    const pid = Number.parseInt(pidStr, 10)
-    const ppid = Number.parseInt(ppidStr, 10)
-    if (!Number.isInteger(pid) || pid <= 2) continue
-    if (isSystemProcess(comm, command)) continue
-    if (command.includes("INFRUX_EOF")) continue
+        items.push({ pid, ppid: Number.isInteger(ppid) ? ppid : 0, user: user.trim() || "unknown", cpu: Number.parseFloat(cpuStr) || 0, mem: Number.parseFloat(memStr) || 0, uptime: uptime.trim() || "-", name: comm.trim(), command: command.trim() || comm.trim() })
+      }
 
-    items.push({ pid, ppid: Number.isInteger(ppid) ? ppid : 0, user: user.trim() || "unknown", cpu: Number.parseFloat(cpuStr) || 0, mem: Number.parseFloat(memStr) || 0, uptime: uptime.trim() || "-", name: comm.trim(), command: command.trim() || comm.trim() })
-  }
-
-  await setEphemeralJson("metrics", cacheKey, items, CACHE_TTL_SECONDS)
-  return items
+      return items
+    },
+  })
 }
 
 export const ports = async ({ input }: { ctx: Context; input: ListPortsInput }): Promise<ListeningPortItem[]> => {
-  const cacheKey = `${input.cid}:ports`
-  if (!input.force) {
-    const cached = await getEphemeralJson<ListeningPortItem[]>("metrics", cacheKey)
-    if (cached) return cached
-  }
+  return resourceCache.fetchResource({
+    cid: input.cid,
+    resource: "ports",
+    force: input.force,
+    command: `sh -s <<'INFRUX_EOF'\n${PORTS_SCRIPT}\nINFRUX_EOF`,
+    parse: res => {
+      if (res.exitCode !== 0 && !res.stdout) throw new Error(res.stderr || "Failed to list listening ports")
 
-  const res = await ssh.exec(input.cid, `sh -s <<'INFRUX_EOF'\n${PORTS_SCRIPT}\nINFRUX_EOF`)
-  if (res.exitCode !== 0 && !res.stdout) throw new Error(res.stderr || "Failed to list listening ports")
+      const items: ListeningPortItem[] = []
+      const seen = new Set<string>()
 
-  const items: ListeningPortItem[] = []
-  const seen = new Set<string>()
+      for (const line of res.stdout.split(/\r?\n/)) {
+        const trimmed = line.trim()
+        if (!trimmed) continue
+        const cols = trimmed.split(/\s+/)
+        const netid = (cols[0] ?? "").toLowerCase()
+        if (netid !== "tcp" && netid !== "udp") continue
 
-  for (const line of res.stdout.split(/\r?\n/)) {
-    const trimmed = line.trim()
-    if (!trimmed) continue
-    const cols = trimmed.split(/\s+/)
-    const netid = (cols[0] ?? "").toLowerCase()
-    if (netid !== "tcp" && netid !== "udp") continue
+        const state = cols[1] ?? ""
+        const local = cols[4] ?? ""
+        const parsed = parseAddressAndPort(local)
+        if (!parsed) continue
 
-    const state = cols[1] ?? ""
-    const local = cols[4] ?? ""
-    const parsed = parseAddressAndPort(local)
-    if (!parsed) continue
+        const rest = cols.slice(6).join(" ")
+        const procMatch = /\("([^"]+)",pid=(\d+)/.exec(rest)
+        const processName = procMatch?.[1] ?? ""
+        const pid = procMatch?.[2] ? Number.parseInt(procMatch[2], 10) : null
+        const isProtected = pid === null || pid <= 2 || isSystemProcess(processName)
 
-    const rest = cols.slice(6).join(" ")
-    const procMatch = /\("([^"]+)",pid=(\d+)/.exec(rest)
-    const processName = procMatch?.[1] ?? ""
-    const pid = procMatch?.[2] ? Number.parseInt(procMatch[2], 10) : null
-    const isProtected = pid === null || pid <= 2 || isSystemProcess(processName)
+        const dedupeKey = `${netid}:${parsed.address}:${parsed.port}:${pid ?? "none"}`
+        if (seen.has(dedupeKey)) continue
+        seen.add(dedupeKey)
 
-    const dedupeKey = `${netid}:${parsed.address}:${parsed.port}:${pid ?? "none"}`
-    if (seen.has(dedupeKey)) continue
-    seen.add(dedupeKey)
+        items.push({ protocol: netid, state, address: parsed.address, port: parsed.port, process: processName || "unknown", pid, protected: isProtected })
+      }
 
-    items.push({ protocol: netid, state, address: parsed.address, port: parsed.port, process: processName || "unknown", pid, protected: isProtected })
-  }
-
-  items.sort((a, b) => a.port - b.port || a.protocol.localeCompare(b.protocol))
-  await setEphemeralJson("metrics", cacheKey, items, CACHE_TTL_SECONDS)
-  return items
+      items.sort((a, b) => a.port - b.port || a.protocol.localeCompare(b.protocol))
+      return items
+    },
+  })
 }
 
 export const kill = async ({ input }: { ctx: Context; input: KillProcessInput }) => {
@@ -222,6 +220,6 @@ export const kill = async ({ input }: { ctx: Context; input: KillProcessInput })
   const killRes = await ssh.exec(input.cid, killCmd)
   if (killRes.exitCode !== 0) throw new Error(killRes.stderr || `Failed to send SIG${input.signal} to PID ${input.pid}`)
 
-  await Promise.all([deleteEphemeralKey("metrics", `${input.cid}:processes`), deleteEphemeralKey("metrics", `${input.cid}:ports`)])
+  await resourceCache.invalidateResource(input.cid, "processes", "ports")
   return { ok: true, pid: input.pid, signal: input.signal }
 }

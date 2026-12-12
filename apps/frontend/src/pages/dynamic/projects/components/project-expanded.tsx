@@ -8,6 +8,7 @@ import { Button } from "~/components/ui/button"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "~/components/ui/table"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "~/components/ui/tabs"
 import { api } from "~/lib/trpc"
+import { ProjectAutoDeployTab } from "./project-auto-deploy-tab"
 import { ProjectEnvTab } from "./project-env-tab"
 
 export function ProjectExpanded({ cid, name, onOpenFile }: { cid: string; name: string; onOpenFile: (filePath: string) => void }) {
@@ -26,6 +27,7 @@ export function ProjectExpanded({ cid, name, onOpenFile }: { cid: string; name: 
           {services && <CountPill value={services.length} />}
         </TabsTrigger>
         <TabsTrigger value="environment">Environment</TabsTrigger>
+        <TabsTrigger value="auto-deploy">Auto Deploy</TabsTrigger>
         <TabsTrigger value="files">
           Files
           {files && <CountPill value={files.length} />}
@@ -76,6 +78,10 @@ export function ProjectExpanded({ cid, name, onOpenFile }: { cid: string; name: 
 
       <TabsContent value="environment" className="pt-3">
         <ProjectEnvTab cid={cid} project={name} files={files} />
+      </TabsContent>
+
+      <TabsContent value="auto-deploy" className="pt-3">
+        <ProjectAutoDeployTab cid={cid} project={name} />
       </TabsContent>
 
       <TabsContent value="files" className="pt-3">

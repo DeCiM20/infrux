@@ -1,13 +1,11 @@
 import { readFileSync } from "node:fs"
 import path from "node:path"
-import { deleteEphemeralKey, getEphemeralJson, setEphemeralJson } from "@infrux/redis"
+import { resourceCache } from "../../services/resource-cache.js"
 import { ssh } from "../../services/ssh.js"
 import type { Context } from "../../trpc.js"
 import type { BulkContainerActionInput, ContainerActionInput, ContainerFilesInput, ContainerLogsInput, InspectContainerInput, ListContainersInput, ReadContainerFileInput, WriteContainerFileInput } from "./schema.js"
 
 const LIST_SCRIPT = readFileSync(path.join(import.meta.dirname, "scripts", "list.sh"), "utf8").replaceAll("\r\n", "\n").trim()
-
-const LIST_CACHE_TTL_SECONDS = 15
 
 export interface ContainerItem {
   id: string
@@ -58,55 +56,53 @@ function formatPorts(ports: string): string {
 }
 
 export const list = async ({ input }: { ctx: Context; input: ListContainersInput }): Promise<ContainerItem[]> => {
-  const cacheKey = `${input.cid}:containers`
-  if (!input.force) {
-    const cached = await getEphemeralJson<ContainerItem[]>("docker", cacheKey)
-    if (cached) return cached
-  }
+  return resourceCache.fetchResource({
+    cid: input.cid,
+    resource: "containers",
+    force: input.force,
+    command: `sh -s <<'INFRUX_EOF'\n${LIST_SCRIPT}\nINFRUX_EOF`,
+    parse: res => {
+      if (res.exitCode !== 0 && !res.stdout) throw new Error(res.stderr || "Failed to list Docker containers")
 
-  const res = await ssh.exec(input.cid, `sh -s <<'INFRUX_EOF'\n${LIST_SCRIPT}\nINFRUX_EOF`)
-  if (res.exitCode !== 0 && !res.stdout) throw new Error(res.stderr || "Failed to list Docker containers")
+      const lines = res.stdout.split(/\r?\n/)
+      let section: "PS" | "STATS" | "" = ""
+      const statsMap = new Map<string, { cpu: number; memoryMb: number }>()
+      const psRows: Array<{ ID?: string; Names?: string; Image?: string; State?: string; Ports?: string; RunningFor?: string; Labels?: string }> = []
 
-  const lines = res.stdout.split(/\r?\n/)
-  let section: "PS" | "STATS" | "" = ""
-  const statsMap = new Map<string, { cpu: number; memoryMb: number }>()
-  const psRows: Array<{ ID?: string; Names?: string; Image?: string; State?: string; Ports?: string; RunningFor?: string; Labels?: string }> = []
+      for (const line of lines) {
+        const trimmed = line.trim()
+        if (trimmed === "=== PS ===") {
+          section = "PS"
+          continue
+        }
+        if (trimmed === "=== STATS ===") {
+          section = "STATS"
+          continue
+        }
+        if (!trimmed) continue
 
-  for (const line of lines) {
-    const trimmed = line.trim()
-    if (trimmed === "=== PS ===") {
-      section = "PS"
-      continue
-    }
-    if (trimmed === "=== STATS ===") {
-      section = "STATS"
-      continue
-    }
-    if (!trimmed) continue
-
-    if (section === "PS") psRows.push(JSON.parse(trimmed))
-    else if (section === "STATS") {
-      const stat = JSON.parse(trimmed) as { ID?: string; CPUPerc?: string; MemUsage?: string }
-      if (stat.ID) {
-        const cpu = Number((stat.CPUPerc ?? "0").replace("%", "").trim()) || 0
-        const memoryMb = parseMemoryMb(stat.MemUsage ?? "")
-        statsMap.set(stat.ID.trim(), { cpu, memoryMb })
+        if (section === "PS") psRows.push(JSON.parse(trimmed))
+        else if (section === "STATS") {
+          const stat = JSON.parse(trimmed) as { ID?: string; CPUPerc?: string; MemUsage?: string }
+          if (stat.ID) {
+            const cpu = Number((stat.CPUPerc ?? "0").replace("%", "").trim()) || 0
+            const memoryMb = parseMemoryMb(stat.MemUsage ?? "")
+            statsMap.set(stat.ID.trim(), { cpu, memoryMb })
+          }
+        }
       }
-    }
-  }
 
-  const containers: ContainerItem[] = psRows.map(row => {
-    const id = row.ID ?? ""
-    const stat = statsMap.get(id) ?? statsMap.get(id.slice(0, 12))
-    const state = row.State ?? ""
-    const isRunning = state.toLowerCase() === "running"
-    const projectLabel = (row.Labels ?? "").split(",").find(l => l.startsWith("com.docker.compose.project="))?.split("=")[1]
+      return psRows.map(row => {
+        const id = row.ID ?? ""
+        const stat = statsMap.get(id) ?? statsMap.get(id.slice(0, 12))
+        const state = row.State ?? ""
+        const isRunning = state.toLowerCase() === "running"
+        const projectLabel = (row.Labels ?? "").split(",").find(l => l.startsWith("com.docker.compose.project="))?.split("=")[1]
 
-    return { id, name: row.Names ?? "", image: row.Image ?? "", status: isRunning ? "Running" : "Stopped", state, ports: formatPorts(row.Ports ?? ""), cpu: stat?.cpu ?? 0, memoryMb: stat?.memoryMb ?? 0, created: row.RunningFor || "-", project: projectLabel || "Standalone" }
+        return { id, name: row.Names ?? "", image: row.Image ?? "", status: isRunning ? "Running" : "Stopped", state, ports: formatPorts(row.Ports ?? ""), cpu: stat?.cpu ?? 0, memoryMb: stat?.memoryMb ?? 0, created: row.RunningFor || "-", project: projectLabel || "Standalone" }
+      })
+    },
   })
-
-  await setEphemeralJson("docker", cacheKey, containers, LIST_CACHE_TTL_SECONDS)
-  return containers
 }
 
 export const inspect = async ({ input }: { ctx: Context; input: InspectContainerInput }): Promise<ContainerInspect> => {
@@ -168,7 +164,7 @@ export const action = async ({ input }: { ctx: Context; input: ContainerActionIn
   const res = await ssh.exec(input.cid, cmd, { timeoutMs: 30_000 })
   if (res.exitCode !== 0) throw new Error(res.stderr || `Failed to ${input.action} container`)
 
-  await deleteEphemeralKey("docker", `${input.cid}:containers`)
+  await resourceCache.invalidateResource(input.cid, "containers")
   console.info(`[containers] action cid=${input.cid} container=${input.containerId} action=${input.action}`)
   return { ok: true }
 }
@@ -178,7 +174,7 @@ export const bulk = async ({ input }: { ctx: Context; input: BulkContainerAction
   const res = await ssh.exec(input.cid, `docker ${input.action} ${ids}`, { timeoutMs: 45_000 })
   if (res.exitCode !== 0) throw new Error(res.stderr || `Failed to ${input.action} selected containers`)
 
-  await deleteEphemeralKey("docker", `${input.cid}:containers`)
+  await resourceCache.invalidateResource(input.cid, "containers")
   console.info(`[containers] bulk cid=${input.cid} action=${input.action} count=${input.containerIds.length}`)
   return { ok: true }
 }

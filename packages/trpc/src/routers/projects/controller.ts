@@ -1,15 +1,13 @@
 import { readFileSync } from "node:fs"
 import path from "node:path"
-import { deleteEphemeralKey, getEphemeralJson, setEphemeralJson } from "@infrux/redis"
 import { connections } from "@infrux/storage"
 import { env } from "../../env.js"
+import { resourceCache } from "../../services/resource-cache.js"
 import { ssh } from "../../services/ssh.js"
 import type { Context } from "../../trpc.js"
 import type { CreateProjectInput, ListProjectsInput, ProjectActionInput, ProjectDetailInput, ReadProjectFileInput, WriteProjectFileInput } from "./schema.js"
 
 const LIST_SCRIPT = readFileSync(path.join(import.meta.dirname, "scripts", "list.sh"), "utf8").replaceAll("\r\n", "\n").trim()
-
-const LIST_CACHE_TTL_SECONDS = 30
 
 export interface ProjectItem {
   name: string
@@ -44,54 +42,52 @@ async function getProjectDir(cid: string, projectName: string): Promise<string> 
 }
 
 export const list = async ({ input }: { ctx: Context; input: ListProjectsInput }): Promise<ProjectItem[]> => {
-  const cacheKey = `${input.cid}:projects`
-  if (!input.force) {
-    const cached = await getEphemeralJson<ProjectItem[]>("docker", cacheKey)
-    if (cached) return cached
-  }
+  return resourceCache.fetchResource({
+    cid: input.cid,
+    resource: "projects",
+    force: input.force,
+    fetch: async () => {
+      const appsDir = await resolveAppsDir(input.cid)
+      const res = await ssh.exec(input.cid, `sh -s -- "${appsDir}" <<'INFRUX_EOF'\n${LIST_SCRIPT}\nINFRUX_EOF`)
+      if (res.exitCode !== 0 && !res.stdout) throw new Error(res.stderr || "Failed to list projects")
 
-  const appsDir = await resolveAppsDir(input.cid)
-  const res = await ssh.exec(input.cid, `sh -s -- "${appsDir}" <<'INFRUX_EOF'\n${LIST_SCRIPT}\nINFRUX_EOF`)
-  if (res.exitCode !== 0 && !res.stdout) throw new Error(res.stderr || "Failed to list projects")
+      const lines = res.stdout.split(/\r?\n/)
+      let section: "COMPOSE" | "DIRS" | "" = ""
+      const composeRawLines: string[] = []
+      const dirRows: Array<{ name: string; directory: string; composeFile: string }> = []
 
-  const lines = res.stdout.split(/\r?\n/)
-  let section: "COMPOSE" | "DIRS" | "" = ""
-  const composeRawLines: string[] = []
-  const dirRows: Array<{ name: string; directory: string; composeFile: string }> = []
+      for (const line of lines) {
+        const trimmed = line.trim()
+        if (trimmed === "=== COMPOSE ===") {
+          section = "COMPOSE"
+          continue
+        }
+        if (trimmed === "=== DIRS ===") {
+          section = "DIRS"
+          continue
+        }
+        if (!trimmed) continue
 
-  for (const line of lines) {
-    const trimmed = line.trim()
-    if (trimmed === "=== COMPOSE ===") {
-      section = "COMPOSE"
-      continue
-    }
-    if (trimmed === "=== DIRS ===") {
-      section = "DIRS"
-      continue
-    }
-    if (!trimmed) continue
+        if (section === "COMPOSE") composeRawLines.push(trimmed)
+        else if (section === "DIRS") dirRows.push(JSON.parse(trimmed))
+      }
 
-    if (section === "COMPOSE") composeRawLines.push(trimmed)
-    else if (section === "DIRS") dirRows.push(JSON.parse(trimmed))
-  }
+      const composeList = JSON.parse(composeRawLines.join("") || "[]") as Array<{ Name?: string; Status?: string; ConfigFiles?: string }>
+      const composeMap = new Map<string, { status: string; configFiles: string }>()
+      for (const c of composeList) {
+        if (c.Name) composeMap.set(c.Name, { status: c.Status ?? "", configFiles: c.ConfigFiles ?? "" })
+      }
 
-  const composeList = JSON.parse(composeRawLines.join("") || "[]") as Array<{ Name?: string; Status?: string; ConfigFiles?: string }>
-  const composeMap = new Map<string, { status: string; configFiles: string }>()
-  for (const c of composeList) {
-    if (c.Name) composeMap.set(c.Name, { status: c.Status ?? "", configFiles: c.ConfigFiles ?? "" })
-  }
+      return dirRows.map(dir => {
+        const compose = composeMap.get(dir.name)
+        const composeStatus = compose?.status ?? ""
+        const isRunning = /running|up/i.test(composeStatus)
+        const status: ProjectItem["status"] = !dir.composeFile ? "No compose" : isRunning ? "Running" : "Stopped"
 
-  const projects: ProjectItem[] = dirRows.map(dir => {
-    const compose = composeMap.get(dir.name)
-    const composeStatus = compose?.status ?? ""
-    const isRunning = /running|up/i.test(composeStatus)
-    const status: ProjectItem["status"] = !dir.composeFile ? "No compose" : isRunning ? "Running" : "Stopped"
-
-    return { name: dir.name, directory: dir.directory, composeFile: dir.composeFile, status, composeStatus: composeStatus || (dir.composeFile ? "stopped" : "no compose file") }
+        return { name: dir.name, directory: dir.directory, composeFile: dir.composeFile, status, composeStatus: composeStatus || (dir.composeFile ? "stopped" : "no compose file") }
+      })
+    },
   })
-
-  await setEphemeralJson("docker", cacheKey, projects, LIST_CACHE_TTL_SECONDS)
-  return projects
 }
 
 export const services = async ({ input }: { ctx: Context; input: ProjectDetailInput }): Promise<ProjectService[]> => {
@@ -135,7 +131,7 @@ export const write = async ({ input }: { ctx: Context; input: WriteProjectFileIn
   const res = await ssh.exec(input.cid, `printf "%s" "${b64}" | base64 -d > "${filePath}"`)
   if (res.exitCode !== 0) throw new Error(res.stderr || `Failed to write "${input.project.path}"`)
 
-  await deleteEphemeralKey("docker", `${input.cid}:projects`)
+  await resourceCache.invalidateResource(input.cid, "projects")
   console.info(`[projects] file.write cid=${input.cid} project=${input.project.name} path=${input.project.path} bytes=${input.content.length}`)
   return { ok: true }
 }
@@ -146,7 +142,7 @@ export const action = async ({ input }: { ctx: Context; input: ProjectActionInpu
   const res = await ssh.exec(input.cid, `cd "${projectDir}" && docker compose ${subCmd}`, { timeoutMs: 120_000 })
   if (res.exitCode !== 0) throw new Error(res.stderr || `Failed to ${input.action} project "${input.project}"`)
 
-  await Promise.all([deleteEphemeralKey("docker", `${input.cid}:projects`), deleteEphemeralKey("docker", `${input.cid}:containers`)])
+  await resourceCache.invalidateResource(input.cid, "projects", "containers")
   console.info(`[projects] action cid=${input.cid} project=${input.project} action=${input.action}`)
   return { ok: true }
 }
@@ -158,7 +154,7 @@ export const create = async ({ input }: { ctx: Context; input: CreateProjectInpu
   const res = await ssh.exec(input.cid, cmd)
   if (res.exitCode !== 0) throw new Error(res.stderr || `Failed to create project "${input.project}"`)
 
-  await deleteEphemeralKey("docker", `${input.cid}:projects`)
+  await resourceCache.invalidateResource(input.cid, "projects")
   console.info(`[projects] create cid=${input.cid} project=${input.project}`)
   return { ok: true }
 }

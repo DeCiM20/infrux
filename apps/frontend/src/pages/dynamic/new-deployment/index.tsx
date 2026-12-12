@@ -3,6 +3,7 @@ import type React from "react"
 import { useEffect, useMemo, useRef, useState } from "react"
 import { useNavigate } from "react-router-dom"
 import { toast } from "sonner"
+import { type AutoDeployConfig, DEFAULT_AUTO_DEPLOY_CONFIG } from "~/components/extra/auto-deploy"
 import { CopyButton } from "~/components/extra/copy-button"
 import { CountPill } from "~/components/extra/count-pill"
 import { Field } from "~/components/extra/field"
@@ -17,6 +18,7 @@ import { Label } from "~/components/ui/label"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "~/components/ui/tabs"
 import { useWorkspace } from "~/context/workspace"
 import { api } from "~/lib/trpc"
+import { AutoDeploySection } from "./auto-deploy-section"
 import { generateComposeYaml, generateEnvFileContent } from "./compose-preview"
 import { ServiceCard } from "./service-card"
 import { ServiceListPanel } from "./service-list-panel"
@@ -32,14 +34,21 @@ export default function NewDeployment() {
   const defaultRegistry = configuredRegistries[0] ?? ""
 
   const { data: serverNetworks = [], isLoading: isLoadingNetworks, isFetching: isFetchingNetworks } = api.deployments.networks.useQuery({ cid }, { enabled: Boolean(cid), staleTime: 120_000, retry: false })
+  const { data: cronStatus, isLoading: isLoadingCron, isFetching: isFetchingCron, refetch: refetchCron } = api.cron.status.useQuery({ cid }, { enabled: Boolean(cid), staleTime: 30_000, retry: false })
   const deployMutation = api.deployments.deploy.useMutation()
 
   const [projectName, setProjectName] = useState("")
   const [networks, setNetworks] = useState<NetworkConfig[]>([])
   const [services, setServices] = useState<ServiceConfig[]>(() => [createService(defaultRegistry, 1)])
   const [activeServiceId, setActiveServiceId] = useState<string>(() => services[0]?.id ?? "")
+  const [autoDeploy, setAutoDeploy] = useState<AutoDeployConfig>(DEFAULT_AUTO_DEPLOY_CONFIG)
   const [previewOpen, setPreviewOpen] = useState(false)
   const [submitted, setSubmitted] = useState(false)
+
+  const cronInstalled = Boolean(cronStatus?.installed)
+  const cronActive = Boolean(cronStatus?.serviceActive)
+  const cronReady = cronInstalled && cronActive
+  const hasRegistryService = services.some(s => s.source === "registry")
 
   const seededCidRef = useRef<string>("")
 
@@ -117,10 +126,20 @@ export default function NewDeployment() {
     e.preventDefault()
     if (!runValidation() || !cid) return
 
+    const shouldEnableAutoDeploy = autoDeploy.enabled && cronReady && hasRegistryService
+    if (shouldEnableAutoDeploy) {
+      const parts = autoDeploy.schedule.trim().split(/\s+/)
+      const cronFieldRegex = /^[0-9*,/-]+$/
+      if (parts.length !== 5 || !parts.every(p => cronFieldRegex.test(p))) {
+        toast.error("Auto-deploy cron expression must have 5 valid fields (e.g. '*/15 * * * *').")
+        return
+      }
+    }
+
     try {
-      const res = await deployMutation.mutateAsync({ cid, projectName: projectName.trim(), networks, services })
-      await Promise.all([utils.deployments.list.invalidate({ cid }), utils.projects.list.invalidate(), utils.containers.list.invalidate()])
-      toast.success(`Deployed ${projectName.trim()} to ${res.projectDir}`)
+      const res = await deployMutation.mutateAsync({ cid, projectName: projectName.trim(), networks, services, autoDeploy: shouldEnableAutoDeploy ? autoDeploy : undefined })
+      await Promise.all([utils.deployments.list.invalidate({ cid }), utils.projects.list.invalidate(), utils.containers.list.invalidate(), utils.cron.list.invalidate({ cid })])
+      toast.success(shouldEnableAutoDeploy ? `Deployed ${projectName.trim()} to ${res.projectDir} with Auto Deployment enabled` : `Deployed ${projectName.trim()} to ${res.projectDir}`)
       navigate("/projects")
     } catch (err) {
       await utils.deployments.list.invalidate({ cid })
@@ -221,10 +240,7 @@ export default function NewDeployment() {
 
         <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_300px] lg:items-start">
           {(() => {
-            const activeIndex = Math.max(
-              0,
-              services.findIndex(s => s.id === activeServiceId),
-            )
+            const activeIndex = Math.max(0, services.findIndex(s => s.id === activeServiceId))
             const activeService = services[activeIndex] ?? services[0]
             if (!activeService) return null
             return <ServiceCard key={activeService.id} service={activeService} index={activeIndex} canRemove={services.length > 1} otherServices={services.filter(s => s.id !== activeService.id).map(s => ({ id: s.id, identifier: s.identifier }))} availableNetworks={networks} configuredRegistries={configuredRegistries} errors={activeErrors?.services[activeService.id]} onChange={next => handleUpdateService(activeService.id, next)} onRemove={() => handleRemoveService(activeService.id)} />
@@ -232,6 +248,8 @@ export default function NewDeployment() {
 
           <ServiceListPanel services={services} activeServiceId={services.some(s => s.id === activeServiceId) ? activeServiceId : (services[0]?.id ?? "")} serviceErrors={activeErrors?.services} onSelect={setActiveServiceId} onAdd={handleAddService} onRemove={handleRemoveService} />
         </div>
+
+        <AutoDeploySection value={autoDeploy} onChange={setAutoDeploy} hasRegistryService={hasRegistryService} cronInstalled={cronInstalled} cronActive={cronActive} isLoadingCron={isLoadingCron} isRefreshingCron={isFetchingCron} onRefreshCron={() => refetchCron()} disabled={deployMutation.isPending} />
 
         <div className="flex items-center justify-end gap-3 border-t pt-4">
           <Button type="button" variant="outline" disabled={deployMutation.isPending} onClick={() => navigate("/deployments")}>

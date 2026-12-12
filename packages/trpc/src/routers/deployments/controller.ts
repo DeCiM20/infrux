@@ -1,13 +1,13 @@
 import path from "node:path"
-import { deleteEphemeralKey, getEphemeralJson, setEphemeralJson } from "@infrux/redis"
 import { connections, type DeploymentServiceSummary, deployments, StorageNotFoundError } from "@infrux/storage"
 import { env } from "../../env.js"
+import { resourceCache } from "../../services/resource-cache.js"
 import { ssh } from "../../services/ssh.js"
 import type { Context } from "../../trpc.js"
+import { assertCronReady, upsertAutoDeployCronJob } from "../cron/controller.js"
 import { buildComposeYaml, collectEnvFiles } from "./compose.js"
 import type { DeployStackInput, ListDeploymentsInput, ListNetworksInput, RollbackDeploymentInput } from "./schema.js"
 
-const NETWORKS_CACHE_TTL_SECONDS = 120
 const MAX_OUTPUT_CHARS = 16_384
 
 export interface DockerNetworkItem {
@@ -42,7 +42,7 @@ function summarizeServices(input: DeployStackInput): { version: string; services
 }
 
 async function invalidateDockerCaches(cid: string): Promise<void> {
-  await Promise.all([deleteEphemeralKey("docker", `${cid}:projects`), deleteEphemeralKey("docker", `${cid}:containers`), deleteEphemeralKey("docker", `${cid}:images`), deleteEphemeralKey("docker", `${cid}:networks`)])
+  await resourceCache.invalidateResource(cid, "projects", "containers", "images", "networks")
 }
 
 async function executeRecordedDeploy(params: { cid: string; projectName: string; projectDir: string; version: string; services: DeploymentServiceSummary[]; trigger: "Manual" | "Rollback"; composeYaml: string; script: string; passphrase?: string }) {
@@ -78,30 +78,34 @@ export const list = async ({ input }: { ctx: Context; input: ListDeploymentsInpu
 }
 
 export const networks = async ({ input }: { ctx: Context; input: ListNetworksInput }): Promise<DockerNetworkItem[]> => {
-  const cacheKey = `${input.cid}:networks`
-  if (!input.force) {
-    const cached = await getEphemeralJson<DockerNetworkItem[]>("docker", cacheKey)
-    if (cached) return cached
-  }
+  return resourceCache.fetchResource({
+    cid: input.cid,
+    resource: "networks",
+    force: input.force,
+    command: "docker network ls --format '{{json .}}'",
+    parse: res => {
+      if (res.exitCode !== 0 && !res.stdout) throw new Error(res.stderr || "Failed to list Docker networks")
 
-  const res = await ssh.exec(input.cid, "docker network ls --format '{{json .}}'")
-  if (res.exitCode !== 0 && !res.stdout) throw new Error(res.stderr || "Failed to list Docker networks")
+      const items: DockerNetworkItem[] = []
+      for (const line of res.stdout.split(/\r?\n/)) {
+        const trimmed = line.trim()
+        if (!trimmed) continue
+        const parsed = JSON.parse(trimmed) as { ID?: string; Name?: string; Driver?: string; Scope?: string }
+        const name = parsed.Name ?? ""
+        if (!name || name === "host" || name === "none") continue
+        items.push({ id: parsed.ID ?? name, name, driver: parsed.Driver ?? "bridge", scope: parsed.Scope ?? "local" })
+      }
 
-  const items: DockerNetworkItem[] = []
-  for (const line of res.stdout.split(/\r?\n/)) {
-    const trimmed = line.trim()
-    if (!trimmed) continue
-    const parsed = JSON.parse(trimmed) as { ID?: string; Name?: string; Driver?: string; Scope?: string }
-    const name = parsed.Name ?? ""
-    if (!name || name === "host" || name === "none") continue
-    items.push({ id: parsed.ID ?? name, name, driver: parsed.Driver ?? "bridge", scope: parsed.Scope ?? "local" })
-  }
-
-  await setEphemeralJson("docker", cacheKey, items, NETWORKS_CACHE_TTL_SECONDS)
-  return items
+      return items
+    },
+  })
 }
 
 export const deploy = async ({ input }: { ctx: Context; input: DeployStackInput }) => {
+  if (input.autoDeploy?.enabled) {
+    await assertCronReady(input.cid, input.passphrase)
+  }
+
   const appsDir = await resolveAppsDir(input.cid)
   const projectDir = `${appsDir.replace(/\/+$/, "")}/${input.projectName}`
 
@@ -135,17 +139,11 @@ export const deploy = async ({ input }: { ctx: Context; input: DeployStackInput 
   lines.push(hasBuild ? "docker compose up -d --build" : "docker compose up -d")
 
   const { version, services } = summarizeServices(input)
-  return executeRecordedDeploy({
-    cid: input.cid,
-    projectName: input.projectName,
-    projectDir,
-    version,
-    services,
-    trigger: "Manual",
-    composeYaml,
-    script: lines.join("\n"),
-    passphrase: input.passphrase,
-  })
+  const result = await executeRecordedDeploy({ cid: input.cid, projectName: input.projectName, projectDir, version, services, trigger: "Manual", composeYaml, script: lines.join("\n"), passphrase: input.passphrase })
+
+  if (input.autoDeploy?.enabled) await upsertAutoDeployCronJob({ cid: input.cid, projectName: input.projectName, schedule: input.autoDeploy.schedule, autoRollback: input.autoDeploy.autoRollback, passphrase: input.passphrase })
+
+  return result
 }
 
 export const rollback = async ({ input }: { ctx: Context; input: RollbackDeploymentInput }) => {
@@ -159,15 +157,5 @@ export const rollback = async ({ input }: { ctx: Context; input: RollbackDeploym
 
   const script = ["set -eu", `mkdir -p "${projectDir}"`, `printf "%s" "${composeB64}" | base64 -d > "${projectDir}/compose.yaml"`, `cd "${projectDir}"`, "docker compose pull --ignore-buildable", "docker compose up -d"].join("\n")
 
-  return executeRecordedDeploy({
-    cid: input.cid,
-    projectName: target.projectName,
-    projectDir,
-    version: target.version,
-    services: target.services,
-    trigger: "Rollback",
-    composeYaml: target.composeYaml,
-    script,
-    passphrase: input.passphrase,
-  })
+  return executeRecordedDeploy({ cid: input.cid, projectName: target.projectName, projectDir, version: target.version, services: target.services, trigger: "Rollback", composeYaml: target.composeYaml, script, passphrase: input.passphrase })
 }

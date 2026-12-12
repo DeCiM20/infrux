@@ -1,4 +1,5 @@
 import { z } from "zod"
+import { CronExpressionSchema } from "../cron/schema.js"
 
 const safeName = z.string().trim().min(1).regex(/^[a-zA-Z0-9][a-zA-Z0-9._-]*$/, "Invalid identifier")
 const safeProjectName = z.string().trim().min(1).regex(/^[a-z0-9][a-z0-9_-]*$/, "Invalid project name")
@@ -94,7 +95,15 @@ export const ListDeploymentsInputSchema = z.object({ cid: z.string().min(1) })
 export const ListNetworksInputSchema = z.object({ cid: z.string().min(1), force: z.boolean().default(false) })
 export const RollbackDeploymentInputSchema = z.object({ cid: z.string().min(1), deploymentId: z.string().min(1), passphrase: z.string().optional() })
 
-export const DeployStackInputSchema = z.object({ cid: z.string().min(1), projectName: safeProjectName, networks: z.array(DeployNetworkSchema).min(1), services: z.array(DeployServiceSchema).min(1), passphrase: z.string().optional() })
+export const AutoDeploySchema = z.object({
+  enabled: z.boolean().default(false),
+  schedule: CronExpressionSchema.default("*/15 * * * *"),
+  autoRollback: z.boolean().default(true),
+})
+
+export const DeployStackInputSchema = z.object({ cid: z.string().min(1), projectName: safeProjectName, networks: z.array(DeployNetworkSchema).min(1), services: z.array(DeployServiceSchema).min(1), autoDeploy: AutoDeploySchema.optional(), passphrase: z.string().optional() })
+
+export type AutoDeployInput = z.infer<typeof AutoDeploySchema>
 
 export type DeployNetworkInput = z.infer<typeof DeployNetworkSchema>
 export type DeployServiceInput = z.infer<typeof DeployServiceSchema>

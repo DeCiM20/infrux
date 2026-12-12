@@ -1,8 +1,8 @@
 import { randomUUID } from "node:crypto"
 import { readFileSync } from "node:fs"
 import path from "node:path"
-import { deleteEphemeralKey, getEphemeralJson, setEphemeralJson } from "@infrux/redis"
 import { connections, type RegistryConfig, StorageNotFoundError } from "@infrux/storage"
+import { resourceCache } from "../../services/resource-cache.js"
 import { ssh } from "../../services/ssh.js"
 import type { Context } from "../../trpc.js"
 import type { ConnectRegistryInput, RegistryProvider, RegistryStatusInput, RemoveRegistryInput } from "./schema.js"
@@ -67,29 +67,25 @@ export const status = async ({ input }: { ctx: Context; input: RegistryStatusInp
 
   if (conn.registries.length === 0) return { registries: [], checkedAt: new Date().toISOString() }
 
-  const cacheKey = `${input.cid}:status`
-  if (!input.force) {
-    const cached = await getEphemeralJson<RegistryStatusPayload>("registry", cacheKey)
-    if (cached) return cached
-  }
+  return resourceCache.fetchResource({
+    cid: input.cid,
+    resource: "registry",
+    ttlSeconds: CACHE_TTL_SECONDS,
+    force: input.force,
+    command: execScriptCommand(SCRIPTS.status),
+    parse: res => {
+      if (res.exitCode !== 0 && !res.stdout) throw new Error(`Failed to check registry status: ${res.stderr || "unknown error"}`)
 
-  const res = await ssh.exec(input.cid, execScriptCommand(SCRIPTS.status))
-  if (res.exitCode !== 0 && !res.stdout) throw new Error(`Failed to check registry status: ${res.stderr || "unknown error"}`)
+      let parsed: DockerConfigJson = {}
+      try {
+        parsed = JSON.parse(res.stdout.trim() || "{}") as DockerConfigJson
+      } catch {
+        parsed = {}
+      }
 
-  let parsed: DockerConfigJson = {}
-  try {
-    parsed = JSON.parse(res.stdout.trim() || "{}") as DockerConfigJson
-  } catch {
-    parsed = {}
-  }
-
-  const payload: RegistryStatusPayload = {
-    registries: conn.registries.map(reg => ({ ...reg, authenticated: isRegistryAuthenticated(parsed, reg.registryUrl) })),
-    checkedAt: new Date().toISOString(),
-  }
-
-  await setEphemeralJson("registry", cacheKey, payload, CACHE_TTL_SECONDS)
-  return payload
+      return { registries: conn.registries.map(reg => ({ ...reg, authenticated: isRegistryAuthenticated(parsed, reg.registryUrl) })), checkedAt: new Date().toISOString() }
+    },
+  })
 }
 
 export const connect = async ({ input }: { ctx: Context; input: ConnectRegistryInput }) => {
@@ -109,7 +105,7 @@ export const connect = async ({ input }: { ctx: Context; input: ConnectRegistryI
   const registries = existing ? conn.registries.map(r => (r.id === existing.id ? entry : r)) : [...conn.registries, entry]
 
   await connections.update(input.cid, { registries })
-  await deleteEphemeralKey("registry", `${input.cid}:status`)
+  await resourceCache.invalidateResource(input.cid, "registry")
   console.info(`[registry] connect cid=${input.cid} provider=${input.provider} registry=${registryUrl} username=${input.username}`)
 
   return { ok: true, registry: entry }
@@ -126,7 +122,7 @@ export const remove = async ({ input }: { ctx: Context; input: RemoveRegistryInp
 
   const registries = conn.registries.filter(r => r.id !== input.registryId)
   await connections.update(input.cid, { registries })
-  await deleteEphemeralKey("registry", `${input.cid}:status`)
+  await resourceCache.invalidateResource(input.cid, "registry")
   console.info(`[registry] remove cid=${input.cid} registryId=${input.registryId} registry=${target.registryUrl}`)
 
   return { removed: true }

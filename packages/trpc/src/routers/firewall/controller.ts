@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs"
 import path from "node:path"
-import { deleteEphemeralKey, getEphemeralJson, setEphemeralJson } from "@infrux/redis"
 import { connections } from "@infrux/storage"
+import { resourceCache } from "../../services/resource-cache.js"
 import { ssh } from "../../services/ssh.js"
 import { getVpsTaskStatus, startVpsTask, type VpsTaskStatus } from "../../services/vps-task.js"
 import type { Context } from "../../trpc.js"
@@ -9,8 +9,6 @@ import type { AddRuleInput, DeleteRuleInput, FirewallPolicy, FirewallStatusInput
 
 const INSTALL_SCRIPT = readFileSync(path.join(import.meta.dirname, "scripts", "install.sh"), "utf8").replaceAll("\r\n", "\n").trim()
 const STATUS_SCRIPT = readFileSync(path.join(import.meta.dirname, "scripts", "status.sh"), "utf8").replaceAll("\r\n", "\n").trim()
-
-const FIREWALL_CACHE_TTL_SECONDS = 15
 
 export interface FirewallRule {
   number: number
@@ -46,12 +44,8 @@ function sudoPrefix(): string {
   return 'export PATH="$PATH:/usr/local/sbin:/usr/local/bin:/usr/sbin:/sbin"; SUDO=""; if [ "$(id -u)" -ne 0 ]; then SUDO="sudo -n"; fi'
 }
 
-function cacheKey(cid: string): string {
-  return `${cid}:firewall`
-}
-
 async function invalidateCache(cid: string): Promise<void> {
-  await deleteEphemeralKey("docker", cacheKey(cid))
+  await resourceCache.invalidateResource(cid, "firewall")
 }
 
 interface ParseVerboseOutputProps {
@@ -134,21 +128,21 @@ export const status = async ({ input }: { ctx: Context; input: FirewallStatusInp
   const [conn, installTask] = await Promise.all([connections.get(input.cid), getVpsTaskStatus(input.cid, "firewall-install")])
   const sshPort = conn?.port || 22
 
-  if (!input.force && installTask.status !== "running") {
-    const cached = await getEphemeralJson<Omit<FirewallStatusResponse, "installTask">>("docker", cacheKey(input.cid))
-    if (cached) return { ...cached, installTask }
-  }
+  const cached = await resourceCache.fetchResource<Omit<FirewallStatusResponse, "installTask">>({
+    cid: input.cid,
+    resource: "firewall",
+    force: input.force || installTask.status === "running",
+    shouldCache: () => installTask.status !== "running",
+    command: execScriptCommand(STATUS_SCRIPT),
+    sshOptions: { timeoutMs: 15_000 },
+    parse: result => {
+      if (result.exitCode !== 0 && !result.stdout) throw new Error(`Failed to inspect firewall status: ${result.stderr || "unknown error"}`)
+      const { installTask: _task, ...cacheable } = parseStatusOutput(result.stdout, sshPort, installTask)
+      return cacheable
+    },
+  })
 
-  const result = await ssh.exec(input.cid, execScriptCommand(STATUS_SCRIPT), { timeoutMs: 15_000 })
-  if (result.exitCode !== 0 && !result.stdout) throw new Error(`Failed to inspect firewall status: ${result.stderr || "unknown error"}`)
-
-  const parsed = parseStatusOutput(result.stdout, sshPort, installTask)
-  if (installTask.status !== "running") {
-    const { installTask: _task, ...cacheable } = parsed
-    await setEphemeralJson("docker", cacheKey(input.cid), cacheable, FIREWALL_CACHE_TTL_SECONDS)
-  }
-
-  return parsed
+  return { ...cached, installTask }
 }
 
 export const install = async ({ input }: { ctx: Context; input: InstallFirewallInput }) => {
