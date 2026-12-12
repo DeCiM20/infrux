@@ -1,5 +1,6 @@
 import { Activity, Box, Boxes, Check, ChevronsUpDown, Clock, FolderClosed, LayoutDashboard, Plus, Rocket, Server, Settings, Shield, SquareTerminal, Terminal } from "lucide-react"
 import { useLocation, useNavigate } from "react-router-dom"
+import { Logo } from "~/components/extra/logo"
 import { Badge } from "~/components/ui/badge"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "~/components/ui/dropdown-menu"
 import { Sidebar, SidebarContent, SidebarFooter, SidebarGroup, SidebarGroupLabel, SidebarHeader, SidebarMenu, SidebarMenuButton, SidebarMenuItem } from "~/components/ui/sidebar"
@@ -17,8 +18,8 @@ export function AppSidebar() {
     <Sidebar collapsible="icon">
       <SidebarHeader className="gap-6 px-4">
         <div className="flex items-center h-12">
-          <span className="group-data-[collapsible=icon]:hidden text-2xl font-bold tracking-widest">INFRUX</span>
-          <span className="hidden group-data-[collapsible=icon]:block text-lg font-bold place-self-center">I</span>
+          <Logo className="group-data-[collapsible=icon]:hidden text-[1.2rem]" />
+          <Logo iconOnly size={22} className="hidden group-data-[collapsible=icon]:inline-flex place-self-center" />
         </div>
 
         <div className="space-y-2 group-data-[collapsible=icon]:hidden">
